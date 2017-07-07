@@ -31,7 +31,8 @@ function recipe_clean {
 }
 
 function recipe_stage {
-    mkdir "$1/bin"
-    cp src/curl "$1/bin"
+    dest="$(realpath $1)"
+    make DESTDIR="$dest" install
+    rm -rf "$1"/{share,lib/pkgconfig}
     skip=1
 }
