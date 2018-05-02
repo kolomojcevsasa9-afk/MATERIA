@@ -1,7 +1,7 @@
 GIT=https://github.com/redox-os/freedoom.git
 
 function recipe_version {
-    echo "0.0.1"
+    echo "0.11.3"
     skip=1
 }
 
