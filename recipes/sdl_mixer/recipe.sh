@@ -2,9 +2,6 @@ VERSION=1.2.12
 TAR=https://www.libsdl.org/projects/SDL_mixer/release/SDL_mixer-$VERSION.tar.gz
 BUILD_DEPENDS=(sdl liborbital)
 
-export CFLAGS="-I$PWD/sysroot/include/"
-export LDFLAGS="-L$PWD/sysroot/lib/"
-
 function recipe_version {
     echo "$VERSION"
     skip=1
@@ -16,8 +13,20 @@ function recipe_update {
 }
 
 function recipe_build {
+    sysroot="$(realpath ../sysroot)"
+    export CFLAGS="-I$sysroot/include"
+    export LDFLAGS="-L$sysroot/lib"
     ./autogen.sh
-    ./configure --prefix=/ --host=${HOST} --disable-shared --disable-sdltest --disable-music-cmd --disable-music-mp3 --disable-smpegtest --disable-music-midi --disable-music-mod
+    ./configure \
+        --prefix=/ \
+        --host=${HOST} \
+        --disable-shared \
+        --disable-sdltest \
+        --disable-music-cmd \
+        --disable-music-mp3 \
+        --disable-smpegtest \
+        --disable-music-midi \
+        --disable-music-mod
     make -j"$(nproc)"
     skip=1
 }
@@ -34,8 +43,7 @@ function recipe_clean {
 
 function recipe_stage {
     dest="$(realpath $1)"
-    sysroot="$(realpath ../sysroot)"
     make DESTDIR="$dest" install
-    sed -i -e "s%//lib/libSDL.la%$sysroot/lib/libSDL.la%" "$dest/lib/"*.la
+    rm -f "$dest/lib/"*.la
     skip=1
 }
