@@ -1,6 +1,6 @@
 GIT=https://gitlab.redox-os.org/redox-os/hematite.git
 GIT_UPSTREAM=https://github.com/PistonDevelopers/hematite.git
-BUILD_DEPENDS=(mesa llvm zlib)
+BUILD_DEPENDS=(llvm mesa zlib)
 BRANCH=redox
 
 function recipe_build {
