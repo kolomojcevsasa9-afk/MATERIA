@@ -10,3 +10,8 @@ COOKBOOK_CARGO_FLAGS=(
 )
 cookbook_cargo
 """
+
+[package]
+depends = [
+    "orbital"
+]
