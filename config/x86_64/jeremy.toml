@@ -39,6 +39,7 @@ pkgutils = {}
 ptyd = {}
 redoxfs = {}
 relibc = {}
+relibc-tests = {}
 resist = {}
 smith = {}
 userutils = {}
@@ -99,6 +100,7 @@ nasm = {}
 patch = {}
 pkg-config = {}
 rust = {}
+rustpython = {}
 
 # games
 dosbox = {}
@@ -116,7 +118,7 @@ openttd-opengfx = {}
 openttd-openmsx = {}
 openttd-opensfx = {}
 prboom = {}
-retroarch = {} # need to package cores
+#retroarch = {} # need to package cores
 rs-nes = {} # need game for testing
 rust64 = {} # need roms
 rustual-boy = {} # need game for testing
