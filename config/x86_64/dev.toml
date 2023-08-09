@@ -45,6 +45,8 @@ userutils = {}
 uutils = {}
 
 # CLI programs
+
+bash = {}
 curl = {}
 git = {}
 terminfo = {}
