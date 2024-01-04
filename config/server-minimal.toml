@@ -4,8 +4,8 @@ include = ["base.toml"]
 
 # General settings
 [general]
-# Do not prompt if settings are not defined
-prompt = false
+# Filesystem size in MiB
+filesystem_size = 128
 
 # Package settings
 [packages]
