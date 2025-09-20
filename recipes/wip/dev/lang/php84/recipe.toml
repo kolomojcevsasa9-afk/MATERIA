@@ -8,14 +8,18 @@ patches = [
 [build]
 template = "custom"
 dependencies = [
+    "bzip2",
     "curl",
+    "gettext",
     "libffi",
     "libgmp",
     "libavif",
+    "libicu",
     "libjpeg",
     "libedit",
     "libonig",
     "libpng",
+    "libsodium",
     "libwebp",
     "libxml2",
     "libiconv",
@@ -24,7 +28,6 @@ dependencies = [
     "nghttp2",
     "openssl1",
     "pcre",
-    "readline",
     "sqlite3",
     "xz",
     "zlib",
@@ -37,24 +40,26 @@ export CURL_LIBS="-lcurl -lnghttp2 -lssl -lcrypto"
 COOKBOOK_CONFIGURE_FLAGS+=(
     --program-suffix=${SUFFIX}
     --sysconfdir=/etc
-    --with-config-file-path=/etc
-    --with-config-file-scan-dir=/etc/conf.d
+    --with-config-file-path=/etc/php/$SUFFIX
+    --with-config-file-scan-dir=/etc/php/$SUFFIX/conf.d
     --with-iconv="${COOKBOOK_SYSROOT}/usr"
-    --disable-phar # doesn't work cross compiling
     --disable-opcache
+    --enable-bcmath
+    --enable-calendar
 #    --enable-fpm  # need times function
     --enable-gd
+    --enable-intl
+    --enable-mbstring
     --with-curl
+    --with-gettext
     --with-gmp
     --with-jpeg
     --with-webp
     --with-avif
     --with-ffi
-    --with-intl
-    --with-mbstring
     --with-libedit
-    --with-readline
 #    --with-openssl # need 1.1.1
+    --with-sodium
     --with-zip
 )
 
@@ -67,4 +72,6 @@ COOKBOOK_CONFIGURE_FLAGS+=(
 for bin in "php-cgi" "php-config" "php" "phpdbg" "phpize"; do
   ln -s "$bin$SUFFIX" ${COOKBOOK_STAGE}/usr/bin/$bin
 done
+mkdir -p ${COOKBOOK_STAGE}/etc/php/$SUFFIX/conf.d
+cp ${COOKBOOK_SOURCE}/php.ini* ${COOKBOOK_STAGE}/etc/php/$SUFFIX/
 """
