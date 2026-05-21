@@ -1,6 +1,7 @@
 [source]
 tar = "https://archive.xfce.org/src/xfce/xfce4-panel/4.21/xfce4-panel-4.21.0.tar.xz"
 blake3 = "59a8f55ba237a56ccd16869a28426fa3890c292164a4502dd07ddba45e0268ed"
+patches = ["redox.patch"]
 
 [build]
 dependencies = [
