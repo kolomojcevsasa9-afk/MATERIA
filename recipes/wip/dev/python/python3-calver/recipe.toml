@@ -1,4 +1,4 @@
-# TODO compilation fails for setuptools
+# TODO compiles but needs testing
 [source]
 git = "https://github.com/di/calver"
 rev = "2025.10.20"
