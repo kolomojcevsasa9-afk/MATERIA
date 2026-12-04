@@ -13,18 +13,28 @@ OVMF_VARS_PATH="${OVMF_BUILD_ARTIFACT_PATH}/OVMF_VARS.fd"
 # main allows us to move all function definitions to the end of the file
 main() {
 
+  # Audio backend for the PC speaker beep. Override with
+  # QEMU_AUDIO_BACKEND=alsa|pipewire|... if "pa" is not available.
+  AUDIO_BACKEND="${QEMU_AUDIO_BACKEND:-pa}"
+
   QEMU_ARGS=(
         # Disable default devices
         # QEMU by default enables a ton of devices which slow down boot.
         "-nodefaults"
+
+        # Audio backend used by the PC speaker device.
+        "-audiodev"
+        "${AUDIO_BACKEND},id=snd0"
 
         # Use a standard VGA for graphics
         "-vga"
         "std"
 
         # Use a modern machine, with acceleration if possible.
+        # pcspk-audiodev wires the emulated PC speaker to the audio backend
+        # above; without it the OS beeps are silent under QEMU.
         "-machine"
-        "q35,accel=kvm:tcg"
+        "q35,accel=kvm:tcg,pcspk-audiodev=snd0"
 
         # Allocate some memory
         "-m"
@@ -50,6 +60,25 @@ main() {
         # Setup monitor
         "-monitor"
         "vc:1024x768"
+
+        # Input devices: USB keyboard + USB tablet (absolute pointing device).
+        # OVMF exposes the tablet through EFI_SIMPLE_POINTER, which is what the
+        # app polls for mouse / touchpad cursor movement. Without this, QEMU
+        # (-nodefaults) provides no input devices at all.
+        "-usb"
+        "-device"
+        "qemu-xhci"
+        "-device"
+        "usb-kbd"
+        "-device"
+        "usb-tablet"
+
+        # HD Audio controller + output codec: the OS synthesizes PCM and
+        # streams it over DMA through this device.
+        "-device"
+        "intel-hda"
+        "-device"
+        "hda-output,audiodev=snd0"
   )
 
   echo "Executing: qemu-system-x86_64 " "${QEMU_ARGS[@]}"
