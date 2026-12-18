@@ -3,6 +3,9 @@ description = "Essential system components and drivers for Redox"
 
 [source]
 git = "https://gitlab.redox-os.org/redox-os/base.git"
+# Keep all keybind handling in the compositor (niri): drop inputd's
+# Super+F1..F12 VT-switch hotkeys.
+patches = ["inputd-no-vt-hotkeys.patch"]
 
 [build]
 template = "custom"

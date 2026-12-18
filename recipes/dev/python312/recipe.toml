@@ -46,7 +46,13 @@ if [ "$TARGET" != "$COOKBOOK_HOST_TARGET" ]; then
         ac_cv_file__dev_ptc=no
     )
 else
-    COOKBOOK_CONFIGURE_FLAGS=(--prefix=/usr)
+    # host build is only used to run build tools (meson, pip) and does not
+    # need ssl; system OpenSSL 4.x is incompatible with python 3.12 _ssl
+    COOKBOOK_CONFIGURE_FLAGS=(
+        --prefix=/usr
+        ac_cv_working_openssl_ssl=no
+        ac_cv_working_openssl_crypto=no
+    )
 fi
 
 if [ "${COOKBOOK_DYNAMIC}" != "1" ]; then

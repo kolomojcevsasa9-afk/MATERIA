@@ -1,0 +1,845 @@
+diff --git i/launcher/src/main.rs w/launcher/src/main.rs
+index d83b67e..db25792 100644
+--- i/launcher/src/main.rs
++++ w/launcher/src/main.rs
+@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
+ use std::fs::File;
+ use std::io::{ErrorKind, Read, Write};
+ use std::os::unix::io::AsRawFd;
+-use std::path::Path;
++use std::path::{Path, PathBuf};
+ use std::process::{Child, Command};
+ use std::sync::atomic::{AtomicIsize, Ordering};
+ use std::{env, io, mem};
+@@ -25,13 +25,317 @@ use orbclient::{Color, EventOption, Renderer, Window, WindowFlag, K_ESC};
+ use orbfont::Font;
+ 
+ use package::{IconSource, Package};
+-use theme::{BAR_COLOR, BAR_HIGHLIGHT_COLOR, TEXT_COLOR, TEXT_HIGHLIGHT_COLOR};
++use theme::{
++    ACCENT_COLOR, BAR_COLOR, BAR_HIGHLIGHT_COLOR, CALENDAR_COLOR, LINE_COLOR, TEXT_COLOR,
++    TEXT_DIM_COLOR, TEXT_HIGHLIGHT_COLOR, WEEKEND_COLOR,
++};
+ 
+ mod package;
+ mod theme;
+ 
+ static SCALE: AtomicIsize = AtomicIsize::new(1);
+ 
++const MONTHS_NOM: [&str; 12] = [
++    "Январь",
++    "Февраль",
++    "Март",
++    "Апрель",
++    "Май",
++    "Июнь",
++    "Июль",
++    "Август",
++    "Сентябрь",
++    "Октябрь",
++    "Ноябрь",
++    "Декабрь",
++];
++
++const MONTHS_GEN: [&str; 12] = [
++    "января",
++    "февраля",
++    "марта",
++    "апреля",
++    "мая",
++    "июня",
++    "июля",
++    "августа",
++    "сентября",
++    "октября",
++    "ноября",
++    "декабря",
++];
++
++const WEEKDAYS_SHORT: [&str; 7] = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
++
++// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm)
++fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
++    let y = if m <= 2 { y - 1 } else { y };
++    let era = if y >= 0 { y } else { y - 399 } / 400;
++    let yoe = y - era * 400;
++    let mp = if m > 2 { m - 3 } else { m + 9 } as i64;
++    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
++    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++    era * 146097 + doe - 719468
++}
++
++// Inverse of days_from_civil: civil date from days since 1970-01-01
++fn civil_from_days(z: i64) -> (i64, u32, u32) {
++    let z = z + 719468;
++    let era = if z >= 0 { z } else { z - 146096 } / 146097;
++    let doe = z - era * 146097;
++    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
++    let y = yoe + era * 400;
++    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    let mp = (5 * doy + 2) / 153;
++    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
++    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
++    (if m <= 2 { y + 1 } else { y }, m, d)
++}
++
++fn shift_month(y: i64, m: u32, off: i32) -> (i64, u32) {
++    let total = y * 12 + (m as i64 - 1) + off as i64;
++    (total.div_euclid(12), (total.rem_euclid(12) + 1) as u32)
++}
++
++fn days_in_month(y: i64, m: u32) -> u32 {
++    match m {
++        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
++        4 | 6 | 9 | 11 => 30,
++        2 => {
++            if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
++                29
++            } else {
++                28
++            }
++        }
++        _ => 30,
++    }
++}
++
++// Daylight saving time rules, transitions computed in UTC
++#[derive(Clone, Copy, PartialEq)]
++enum DstRule {
++    // EU: last Sunday of March 01:00 UTC -> last Sunday of October 01:00 UTC
++    Eu,
++    // US/CA: 2nd Sunday of March 07:00 UTC -> 1st Sunday of November 06:00 UTC
++    Us,
++    // Southern hemisphere (AU/NZ): 1st Sunday of October 16:00 UTC -> 1st Sunday of April 16:00 UTC
++    Au,
++    // Chile: 1st Sunday of September 04:00 UTC -> 1st Sunday of April 03:00 UTC
++    Cl,
++}
++
++fn nth_sunday_epoch(y: i64, m: u32, n: i64, hour_utc: i64) -> i64 {
++    let first = days_from_civil(y, m, 1);
++    let wd_first = (first + 3).rem_euclid(7); // 0 = Monday
++    let day = 1 + (6 - wd_first).rem_euclid(7) + 7 * (n - 1);
++    (first + day - 1) * 86400 + hour_utc * 3600
++}
++
++fn last_sunday_epoch(y: i64, m: u32, hour_utc: i64) -> i64 {
++    let dim = days_in_month(y, m) as i64;
++    let first = days_from_civil(y, m, 1);
++    let wd_first = first.rem_euclid(7);
++    let last_wd = (wd_first + dim - 1).rem_euclid(7);
++    let day = dim - (last_wd - 6).rem_euclid(7);
++    (first + day - 1) * 86400 + hour_utc * 3600
++}
++
++fn dst_offset_at(rule: DstRule, epoch: i64) -> i32 {
++    let (y, _, _) = civil_from_days(epoch.div_euclid(86400));
++    let active = match rule {
++        DstRule::Eu => {
++            let start = last_sunday_epoch(y, 3, 1);
++            let end = last_sunday_epoch(y, 10, 1);
++            epoch >= start && epoch < end
++        }
++        DstRule::Us => {
++            let start = nth_sunday_epoch(y, 3, 2, 7);
++            let end = nth_sunday_epoch(y, 11, 1, 6);
++            epoch >= start && epoch < end
++        }
++        DstRule::Au => {
++            let start = nth_sunday_epoch(y, 10, 1, 16);
++            let end = nth_sunday_epoch(y, 4, 1, 16);
++            epoch >= start || epoch < end
++        }
++        DstRule::Cl => {
++            let start = nth_sunday_epoch(y, 9, 1, 4);
++            let end = nth_sunday_epoch(y, 4, 1, 3);
++            epoch >= start || epoch < end
++        }
++    };
++    if active {
++        3600
++    } else {
++        0
++    }
++}
++
++struct Tz {
++    label: &'static str,
++    id: &'static str,
++    offset: i32, // standard offset from UTC, seconds
++    dst: Option<DstRule>,
++}
++
++macro_rules! tz {
++    ($label:expr, $id:expr, $h:expr, $m:expr) => {
++        Tz {
++            label: $label,
++            id: $id,
++            offset: $h * 3600 + $m * 60,
++            dst: None,
++        }
++    };
++    ($label:expr, $id:expr, $h:expr, $m:expr, $dst:expr) => {
++        Tz {
++            label: $label,
++            id: $id,
++            offset: $h * 3600 + $m * 60,
++            dst: Some($dst),
++        }
++    };
++}
++
++// Ordered by offset, from west to east
++const TZ_TABLE: [Tz; 75] = [
++    tz!("Гонолулу", "Pacific/Honolulu", -10, 0),
++    tz!("Анкоридж", "America/Anchorage", -9, 0, DstRule::Us),
++    tz!("Лос-Анджелес", "America/Los_Angeles", -8, 0, DstRule::Us),
++    tz!("Ванкувер", "America/Vancouver", -8, 0, DstRule::Us),
++    tz!("Финикс", "America/Phoenix", -7, 0),
++    tz!("Денвер", "America/Denver", -7, 0, DstRule::Us),
++    tz!("Мехико", "America/Mexico_City", -6, 0),
++    tz!("Чикаго", "America/Chicago", -6, 0, DstRule::Us),
++    tz!("Богота", "America/Bogota", -5, 0),
++    tz!("Лима", "America/Lima", -5, 0),
++    tz!("Нью-Йорк", "America/New_York", -5, 0, DstRule::Us),
++    tz!("Торонто", "America/Toronto", -5, 0, DstRule::Us),
++    tz!("Гавана", "America/Havana", -5, 0, DstRule::Us),
++    tz!("Каракас", "America/Caracas", -4, 30),
++    tz!("Сантьяго", "America/Santiago", -4, 0, DstRule::Cl),
++    tz!("Ла-Пас", "America/La_Paz", -4, 0),
++    tz!("Сан-Паулу", "America/Sao_Paulo", -3, 0),
++    tz!("Буэнос-Айрес", "America/Argentina/Buenos_Aires", -3, 0),
++    tz!("UTC", "UTC", 0, 0),
++    tz!("Лондон", "Europe/London", 0, 0, DstRule::Eu),
++    tz!("Лиссабон", "Europe/Lisbon", 0, 0, DstRule::Eu),
++    tz!("Касабланка", "Africa/Casablanca", 1, 0),
++    tz!("Париж", "Europe/Paris", 1, 0, DstRule::Eu),
++    tz!("Берлин", "Europe/Berlin", 1, 0, DstRule::Eu),
++    tz!("Мадрид", "Europe/Madrid", 1, 0, DstRule::Eu),
++    tz!("Рим", "Europe/Rome", 1, 0, DstRule::Eu),
++    tz!("Стокгольм", "Europe/Stockholm", 1, 0, DstRule::Eu),
++    tz!("Варшава", "Europe/Warsaw", 1, 0, DstRule::Eu),
++    tz!("Лагос", "Africa/Lagos", 1, 0),
++    tz!("Каир", "Africa/Cairo", 2, 0, DstRule::Eu),
++    tz!("Афины", "Europe/Athens", 2, 0, DstRule::Eu),
++    tz!("Киев", "Europe/Kyiv", 2, 0, DstRule::Eu),
++    tz!("Хельсинки", "Europe/Helsinki", 2, 0, DstRule::Eu),
++    tz!("Йоханнесбург", "Africa/Johannesburg", 2, 0),
++    tz!("Стамбул", "Europe/Istanbul", 3, 0),
++    tz!("Минск", "Europe/Minsk", 3, 0),
++    tz!("Москва", "Europe/Moscow", 3, 0),
++    tz!("Найроби", "Africa/Nairobi", 3, 0),
++    tz!("Тегеран", "Asia/Tehran", 3, 30),
++    tz!("Дубай", "Asia/Dubai", 4, 0),
++    tz!("Ереван", "Asia/Yerevan", 4, 0),
++    tz!("Баку", "Asia/Baku", 4, 0),
++    tz!("Самара", "Europe/Samara", 4, 0),
++    tz!("Ташкент", "Asia/Tashkent", 5, 0),
++    tz!("Алматы", "Asia/Almaty", 5, 0),
++    tz!("Карачи", "Asia/Karachi", 5, 0),
++    tz!("Дели", "Asia/Kolkata", 5, 30),
++    tz!("Катманду", "Asia/Kathmandu", 5, 45),
++    tz!("Дакка", "Asia/Dhaka", 6, 0),
++    tz!("Бангкок", "Asia/Bangkok", 7, 0),
++    tz!("Джакарта", "Asia/Jakarta", 7, 0),
++    tz!("Ханой", "Asia/Ho_Chi_Minh", 7, 0),
++    tz!("Новосибирск", "Asia/Novosibirsk", 7, 0),
++    tz!("Красноярск", "Asia/Krasnoyarsk", 7, 0),
++    tz!("Перт", "Australia/Perth", 8, 0),
++    tz!("Сингапур", "Asia/Singapore", 8, 0),
++    tz!("Гонконг", "Asia/Hong_Kong", 8, 0),
++    tz!("Шанхай", "Asia/Shanghai", 8, 0),
++    tz!("Тайбэй", "Asia/Taipei", 8, 0),
++    tz!("Манила", "Asia/Manila", 8, 0),
++    tz!("Иркутск", "Asia/Irkutsk", 8, 0),
++    tz!("Токио", "Asia/Tokyo", 9, 0),
++    tz!("Сеул", "Asia/Seoul", 9, 0),
++    tz!("Якутск", "Asia/Yakutsk", 9, 0),
++    tz!("Аделаида", "Australia/Adelaide", 9, 30, DstRule::Au),
++    tz!("Брисбен", "Australia/Brisbane", 10, 0),
++    tz!("Сидней", "Australia/Sydney", 10, 0, DstRule::Au),
++    tz!("Мельбурн", "Australia/Melbourne", 10, 0, DstRule::Au),
++    tz!("Владивосток", "Asia/Vladivostok", 10, 0),
++    tz!("Магадан", "Asia/Magadan", 11, 0),
++    tz!("Камчатка", "Asia/Kamchatka", 12, 0),
++    tz!("Окленд", "Pacific/Auckland", 12, 0, DstRule::Au),
++    tz!("Фиджи", "Pacific/Fiji", 12, 0),
++    tz!("Апия", "Pacific/Apia", 13, 0),
++    tz!("Киритимати", "Pacific/Kiritimati", 14, 0),
++];
++
++fn format_utc(offset: i32) -> String {
++    if offset == 0 {
++        return "UTC".to_string();
++    }
++    let sign = if offset < 0 { '-' } else { '+' };
++    let a = offset.abs();
++    let h = a / 3600;
++    let m = a % 3600 / 60;
++    if m == 0 {
++        format!("UTC{}{}", sign, h)
++    } else {
++        format!("UTC{}{}:{:02}", sign, h, m)
++    }
++}
++
++fn zone_offset_at(tz: &Tz, epoch: i64) -> i32 {
++    tz.offset + tz.dst.map(|rule| dst_offset_at(rule, epoch)).unwrap_or(0)
++}
++
++fn tz_config_path() -> Option<PathBuf> {
++    if let Ok(xdg) = xdg::BaseDirectories::new() {
++        return Some(xdg.get_config_home().join("launcher-timezone"));
++    }
++    env::var("HOME").ok().map(|home| {
++        PathBuf::from(home)
++            .join(".config")
++            .join("launcher-timezone")
++    })
++}
++
++fn load_tz_index() -> usize {
++    if let Some(path) = tz_config_path() {
++        if let Ok(s) = std::fs::read_to_string(&path) {
++            let id = s.trim();
++            if let Some(i) = TZ_TABLE.iter().position(|tz| tz.id == id) {
++                return i;
++            }
++        }
++    }
++    TZ_TABLE.iter().position(|tz| tz.id == "UTC").unwrap_or(0)
++}
++
++fn calendar_size() -> (u32, u32) {
++    let s = SCALE.load(Ordering::Relaxed) as i32;
++    let pad = 12 * s;
++    let cell_w = 40 * s;
++    let cell_h = 34 * s;
++    let big_h = 48 * s;
++    let date_h = 24 * s;
++    let head_h = 32 * s;
++    let wd_h = 28 * s;
++    let tz_h = 36 * s;
++    let foot_h = 48 * s;
++
++    let w = (cell_w * 7 + pad * 2) as u32;
++    let h = (pad + big_h + date_h + head_h + wd_h + cell_h * 6 + tz_h + foot_h + pad) as u32;
++    (w, h)
++}
++
+ fn chooser_width() -> u32 {
+     200 * SCALE.load(Ordering::Relaxed) as u32
+ }
+@@ -269,6 +573,21 @@ struct Bar {
+     selected: i32,
+     selected_window: Window,
+     time: String,
++    epoch: i64,
++    local_epoch: i64,
++    today: (i64, u32, u32),
++    tz_index: usize,
++    clock_x: i32,
++    clock_w: i32,
++    calendar_window: Option<Window>,
++    calendar_open: bool,
++    calendar_offset: i32,
++    calendar_hover: bool,
++    calendar_prev: (i32, i32, i32, i32),
++    calendar_next: (i32, i32, i32, i32),
++    calendar_tz_prev: (i32, i32, i32, i32),
++    calendar_tz_next: (i32, i32, i32, i32),
++    calendar_footer: (i32, i32, i32, i32),
+ }
+ 
+ impl Bar {
+@@ -335,7 +654,7 @@ impl Bar {
+             package
+         });
+ 
+-        Bar {
++        let mut bar = Bar {
+             children: Vec::new(),
+             packages: root_packages,
+             start: load_icon("/usr/share/icons/places/start-here.png"),
+@@ -372,18 +691,353 @@ impl Bar {
+             )
+             .expect("launcher: failed to open selected window"),
+             time: String::new(),
+-        }
++            epoch: 0,
++            local_epoch: 0,
++            today: (1970, 1, 1),
++            tz_index: load_tz_index(),
++            clock_x: 0,
++            clock_w: 0,
++            calendar_window: Some(
++                Window::new_flags(
++                    width as i32 + 16,
++                    height as i32 + 16,
++                    calendar_size().0,
++                    calendar_size().1,
++                    "Calendar",
++                    &[
++                        WindowFlag::Async,
++                        WindowFlag::Borderless,
++                        WindowFlag::Transparent,
++                        WindowFlag::Front,
++                    ],
++                )
++                .expect("launcher: failed to open calendar window"),
++            ),
++            calendar_open: false,
++            calendar_offset: 0,
++            calendar_hover: false,
++            calendar_prev: (0, 0, 0, 0),
++            calendar_next: (0, 0, 0, 0),
++            calendar_tz_prev: (0, 0, 0, 0),
++            calendar_tz_next: (0, 0, 0, 0),
++            calendar_footer: (0, 0, 0, 0),
++        };
++        bar.update_time();
++        bar
+     }
+ 
+     fn update_time(&mut self) {
+         let time = libredox::call::clock_gettime(flag::CLOCK_REALTIME)
+             .expect("launcher: failed to read time");
+ 
+-        let ts = time.tv_sec;
+-        let s = ts % 86400;
++        let ts = time.tv_sec as i64;
++        self.epoch = ts;
++
++        let tz = &TZ_TABLE[self.tz_index];
++        let offset = zone_offset_at(tz, ts) as i64;
++        self.local_epoch = ts + offset;
++
++        let s = self.local_epoch.rem_euclid(86400);
+         let h = s / 3600;
+         let m = s / 60 % 60;
+-        self.time = format!("{:>02}:{:>02}", h, m)
++        self.time = format!("{:>02}:{:>02}", h, m);
++
++        let days = self.local_epoch.div_euclid(86400);
++        self.today = civil_from_days(days);
++    }
++
++    fn set_tz_index(&mut self, index: usize) {
++        self.tz_index = index % TZ_TABLE.len();
++        self.save_tz();
++        self.update_time();
++    }
++
++    fn save_tz(&self) {
++        if let Some(path) = tz_config_path() {
++            if let Some(dir) = path.parent() {
++                let _ = std::fs::create_dir_all(dir);
++            }
++            if let Err(err) = std::fs::write(&path, TZ_TABLE[self.tz_index].id) {
++                error!("failed to save timezone: {}", err);
++            }
++        }
++    }
++
++    fn clock_hover(&self, mouse_x: i32, mouse_y: i32) -> bool {
++        mouse_y >= 0 && mouse_x >= self.clock_x && mouse_x < self.clock_x + self.clock_w
++    }
++
++    fn open_calendar(&mut self) {
++        if self.calendar_open {
++            return;
++        }
++
++        self.calendar_offset = 0;
++        self.calendar_hover = false;
++
++        let (w, h) = calendar_size();
++        let x = self.width as i32 - w as i32;
++        let y = self.window.y() - h as i32;
++
++        if let Some(window) = self.calendar_window.as_mut() {
++            window.set_size(w, h);
++            window.set_pos(x, y);
++        }
++
++        self.calendar_open = true;
++        self.draw_calendar();
++    }
++
++    fn close_calendar(&mut self) {
++        if !self.calendar_open {
++            return;
++        }
++
++        if let Some(window) = self.calendar_window.as_mut() {
++            window.set_pos(self.width as i32 + 16, self.height as i32 + 16);
++        }
++
++        self.calendar_open = false;
++        self.calendar_hover = false;
++    }
++
++    fn calendar_click(&mut self, mouse_x: i32, mouse_y: i32) {
++        let (px, py, pw, ph) = self.calendar_prev;
++        if pw > 0 && mouse_x >= px && mouse_x < px + pw && mouse_y >= py && mouse_y < py + ph {
++            self.calendar_offset -= 1;
++            self.draw_calendar();
++            return;
++        }
++
++        let (nx, ny, nw, nh) = self.calendar_next;
++        if nw > 0 && mouse_x >= nx && mouse_x < nx + nw && mouse_y >= ny && mouse_y < ny + nh {
++            self.calendar_offset += 1;
++            self.draw_calendar();
++            return;
++        }
++
++        // Timezone selector arrows
++        let (ax, ay, aw, ah) = self.calendar_tz_prev;
++        if aw > 0 && mouse_x >= ax && mouse_x < ax + aw && mouse_y >= ay && mouse_y < ay + ah {
++            self.set_tz_index(self.tz_index + TZ_TABLE.len() - 1);
++            self.draw_calendar();
++            return;
++        }
++
++        let (ax, ay, aw, ah) = self.calendar_tz_next;
++        if aw > 0 && mouse_x >= ax && mouse_x < ax + aw && mouse_y >= ay && mouse_y < ay + ah {
++            self.set_tz_index(self.tz_index + 1);
++            self.draw_calendar();
++            return;
++        }
++
++        // Click on the footer goes back to the current month
++        let (fx, fy, fw, fh) = self.calendar_footer;
++        if fw > 0 && mouse_x >= fx && mouse_x < fx + fw && mouse_y >= fy && mouse_y < fy + fh {
++            self.calendar_offset = 0;
++            self.draw_calendar();
++        }
++    }
++
++    fn draw_calendar(&mut self) {
++        let (y, mo, d) = self.today;
++        let window = match self.calendar_window.as_mut() {
++            Some(window) => window,
++            None => return,
++        };
++
++        let s = SCALE.load(Ordering::Relaxed) as i32;
++        let pad = 12 * s;
++        let cell_w = 40 * s;
++        let cell_h = 34 * s;
++        let big_h = 48 * s;
++        let date_h = 24 * s;
++        let head_h = 32 * s;
++        let wd_h = 28 * s;
++        let foot_h = 48 * s;
++        let w = window.width() as i32;
++
++        window.set(CALENDAR_COLOR);
++
++        // Big clock with seconds (in the selected timezone)
++        let secs = self.local_epoch.rem_euclid(86400);
++        let th = secs / 3600;
++        let tm = secs / 60 % 60;
++        let ts = secs % 60;
++        let big = self.font.render(
++            &format!("{:>02}:{:>02}:{:>02}", th, tm, ts),
++            (font_size() * 3) as f32,
++        );
++        big.draw(window, pad, pad, TEXT_COLOR);
++
++        // Exact date
++        let date_text = format!("{} {} {} г.", d, MONTHS_GEN[(mo - 1) as usize], y);
++        let date = self.font.render(&date_text, (font_size() + 2 * s) as f32);
++        date.draw(window, pad, pad + big_h + 4 * s, ACCENT_COLOR);
++
++        let mut y0 = pad + big_h + date_h;
++        window.rect(pad, y0, (w - 2 * pad) as u32, 1, LINE_COLOR);
++        y0 += 8 * s;
++
++        // Month title with navigation arrows
++        let (vy, vm) = shift_month(y, mo, self.calendar_offset);
++        let title = format!("{} {}", MONTHS_NOM[(vm - 1) as usize], vy);
++        let title_text = self.font.render(&title, (font_size() + 2 * s) as f32);
++        title_text.draw(window, pad, y0 + 4 * s, TEXT_COLOR);
++
++        let arrow = font_size() + 4 * s;
++        let next_x = w - pad - arrow;
++        let prev_x = next_x - arrow - 4 * s;
++        self.calendar_prev = (prev_x, y0, arrow, arrow);
++        self.calendar_next = (next_x, y0, arrow, arrow);
++
++        window.rect(prev_x, y0, arrow as u32, arrow as u32, BAR_HIGHLIGHT_COLOR);
++        window.rect(next_x, y0, arrow as u32, arrow as u32, BAR_HIGHLIGHT_COLOR);
++
++        let prev_text = self.font.render("<", font_size() as f32);
++        let next_text = self.font.render(">", font_size() as f32);
++        prev_text.draw(
++            window,
++            prev_x + (arrow - prev_text.width() as i32) / 2,
++            y0 + (arrow - prev_text.height() as i32) / 2,
++            TEXT_COLOR,
++        );
++        next_text.draw(
++            window,
++            next_x + (arrow - next_text.width() as i32) / 2,
++            y0 + (arrow - next_text.height() as i32) / 2,
++            TEXT_COLOR,
++        );
++
++        y0 += head_h;
++
++        // Weekday header
++        for (i, day) in WEEKDAYS_SHORT.iter().enumerate() {
++            let text = self.font.render(day, font_size() as f32);
++            let cx = pad + i as i32 * cell_w;
++            let color = if i >= 5 {
++                WEEKEND_COLOR
++            } else {
++                TEXT_DIM_COLOR
++            };
++            text.draw(
++                window,
++                cx + (cell_w - text.width() as i32) / 2,
++                y0 + (wd_h - text.height() as i32) / 2,
++                color,
++            );
++        }
++        y0 += wd_h;
++
++        // Month grid: 6 rows of 7 days, leading/trailing days dimmed
++        let view_days = days_from_civil(vy, vm, 1);
++        let lead = (view_days + 3).rem_euclid(7) as i64;
++        let first_cell = view_days - lead;
++        let today_days = days_from_civil(y, mo, d);
++
++        for row in 0..6i64 {
++            for col in 0..7i64 {
++                let days = first_cell + row * 7 + col;
++                let (_, dm, dd) = civil_from_days(days);
++                let cx = pad + col as i32 * cell_w;
++                let cy = y0 + row as i32 * cell_h;
++
++                let is_today = days == today_days;
++                let in_month = dm == vm;
++                let weekend = col >= 5;
++
++                if is_today {
++                    window.rect(
++                        cx + 4 * s,
++                        cy + 2 * s,
++                        (cell_w - 8 * s) as u32,
++                        (cell_h - 4 * s) as u32,
++                        ACCENT_COLOR,
++                    );
++                }
++
++                let text = self.font.render(&dd.to_string(), font_size() as f32);
++                let color = if is_today || in_month {
++                    if weekend && !is_today {
++                        WEEKEND_COLOR
++                    } else {
++                        TEXT_COLOR
++                    }
++                } else {
++                    TEXT_DIM_COLOR
++                };
++                text.draw(
++                    window,
++                    cx + (cell_w - text.width() as i32) / 2,
++                    cy + (cell_h - text.height() as i32) / 2,
++                    color,
++                );
++            }
++        }
++        y0 += cell_h * 6;
++
++        // Timezone selector: [<] city (UTC+X) [>]
++        let tz_h = 36 * s;
++        window.rect(pad, y0 + 4 * s, (w - 2 * pad) as u32, 1, LINE_COLOR);
++
++        let btn = 24 * s;
++        let by = y0 + (tz_h - btn) / 2;
++        let bx_next = w - pad - btn;
++        let bx_prev = pad;
++        self.calendar_tz_prev = (bx_prev, by, btn, btn);
++        self.calendar_tz_next = (bx_next, by, btn, btn);
++
++        window.rect(bx_prev, by, btn as u32, btn as u32, BAR_HIGHLIGHT_COLOR);
++        window.rect(bx_next, by, btn as u32, btn as u32, BAR_HIGHLIGHT_COLOR);
++        prev_text.draw(
++            window,
++            bx_prev + (btn - prev_text.width() as i32) / 2,
++            by + (btn - prev_text.height() as i32) / 2,
++            TEXT_COLOR,
++        );
++        next_text.draw(
++            window,
++            bx_next + (btn - next_text.width() as i32) / 2,
++            by + (btn - next_text.height() as i32) / 2,
++            TEXT_COLOR,
++        );
++
++        let tz = &TZ_TABLE[self.tz_index];
++        let offset = zone_offset_at(tz, self.epoch);
++        let tz_label = format!(
++            "{} ({}){}",
++            tz.label,
++            format_utc(offset),
++            if tz.dst.is_some() && offset != tz.offset {
++                " лето"
++            } else {
++                ""
++            }
++        );
++        let tz_text = self.font.render(&tz_label, font_size() as f32);
++        tz_text.draw(
++            window,
++            bx_prev + btn + (w - 2 * pad - 2 * btn - tz_text.width() as i32) / 2,
++            by + (btn - tz_text.height() as i32) / 2,
++            TEXT_COLOR,
++        );
++
++        y0 += tz_h;
++
++        // Footer: "Today" hint, click goes back to the current month
++        window.rect(pad, y0 + 4 * s, (w - 2 * pad) as u32, 1, LINE_COLOR);
++        let foot = self.font.render("Сегодня", (font_size() + 2 * s) as f32);
++        foot.draw(window, pad, y0 + 12 * s, TEXT_COLOR);
++        let foot_date = self.font.render(&date_text, font_size() as f32);
++        foot_date.draw(
++            window,
++            pad,
++            y0 + 12 * s + foot.height() as i32 + 2 * s,
++            TEXT_DIM_COLOR,
++        );
++        self.calendar_footer = (pad, y0, w - 2 * pad, foot_h);
++
++        window.sync();
+     }
+ 
+     fn draw(&mut self) {
+@@ -463,6 +1117,8 @@ impl Bar {
+         x = self.width as i32 - text.width() as i32 - 8;
+         y = (icon_size() - text.height() as i32) / 2;
+         text.draw(&mut self.window, x, y, TEXT_HIGHLIGHT_COLOR);
++        self.clock_x = x - 4;
++        self.clock_w = text.width() as i32 + 8;
+ 
+         self.window.sync();
+     }
+@@ -575,6 +1231,7 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+         enum Event {
+             Time,
+             Window,
++            Calendar,
+         }
+     }
+     let event_queue = EventQueue::<Event>::new().expect("launcher: failed to create event queue");
+@@ -595,13 +1252,24 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+             event::EventFlags::READ,
+         )
+         .expect("launcher: failed to subscribe to timer");
++    event_queue
++        .subscribe(
++            bar.calendar_window
++                .as_ref()
++                .expect("launcher: calendar window missing")
++                .as_raw_fd() as usize,
++            Event::Calendar,
++            event::EventFlags::READ,
++        )
++        .expect("launcher: failed to subscribe to calendar window");
+ 
+     let mut mouse_x = -1;
+     let mut mouse_y = -1;
++    let mut calendar_mouse = (-1, -1);
+     let mut mouse_left = false;
+     let mut last_mouse_left = false;
+ 
+-    let all_events = [Event::Time, Event::Window].into_iter();
++    let all_events = [Event::Time, Event::Window, Event::Calendar].into_iter();
+ 
+     'events: for event in all_events
+         .chain(event_queue.map(|e| e.expect("launcher: failed to get next event").user_data))
+@@ -654,6 +1322,14 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+                 bar.update_time();
+                 bar.draw();
+ 
++                if bar.calendar_open {
++                    if !bar.clock_hover(mouse_x, mouse_y) && !bar.calendar_hover {
++                        bar.close_calendar();
++                    } else {
++                        bar.draw_calendar();
++                    }
++                }
++
+                 match libredox::data::timespec_from_mut_bytes(&mut time_buf) {
+                     time => {
+                         time.tv_sec += 1;
+@@ -708,6 +1384,7 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+                             true
+                         }
+                         EventOption::Screen(screen_event) => {
++                            bar.close_calendar();
+                             bar.width = screen_event.width;
+                             bar.height = screen_event.height;
+                             bar.window
+@@ -771,6 +1448,14 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+                             bar.draw();
+                         }
+ 
++                        // Calendar flyout above the clock
++                        let clock_hover = bar.clock_hover(mouse_x, mouse_y);
++                        if clock_hover && !bar.calendar_open {
++                            bar.open_calendar();
++                        } else if bar.calendar_open && !clock_hover && now_selected != -1 {
++                            bar.close_calendar();
++                        }
++
+                         if mouse_left && !last_mouse_left {
+                             let mut i = 0;
+ 
+@@ -807,6 +1492,29 @@ fn bar_main(width: u32, height: u32) -> io::Result<()> {
+                     }
+                 }
+             }
++            Event::Calendar => {
++                if bar.calendar_open {
++                    for event in bar.calendar_window.as_mut().unwrap().events() {
++                        match event.to_option() {
++                            EventOption::Mouse(mouse_event) => {
++                                calendar_mouse = (mouse_event.x, mouse_event.y);
++                            }
++                            EventOption::Button(button_event) => {
++                                if button_event.left {
++                                    bar.calendar_click(calendar_mouse.0, calendar_mouse.1);
++                                }
++                            }
++                            EventOption::Hover(hover_event) => {
++                                bar.calendar_hover = hover_event.entered;
++                            }
++                            EventOption::Quit(_) => {
++                                bar.close_calendar();
++                            }
++                            _ => (),
++                        }
++                    }
++                }
++            }
+         }
+     }
+ 
+diff --git i/launcher/src/theme.rs w/launcher/src/theme.rs
+index eceaf12..9e8daa0 100644
+--- i/launcher/src/theme.rs
++++ w/launcher/src/theme.rs
+@@ -4,3 +4,8 @@ pub const BAR_COLOR: Color = Color::rgba(0x1B, 0x1B, 0x1B, 224);
+ pub const BAR_HIGHLIGHT_COLOR: Color = Color::rgba(0x36, 0x36, 0x36, 224);
+ pub const TEXT_COLOR: Color = Color::rgb(0xE7, 0xE7, 0xE7);
+ pub const TEXT_HIGHLIGHT_COLOR: Color = Color::rgb(0xE7, 0xE7, 0xE7);
++pub const TEXT_DIM_COLOR: Color = Color::rgb(0x99, 0x99, 0x99);
++pub const WEEKEND_COLOR: Color = Color::rgb(0xE7, 0x6B, 0x6B);
++pub const ACCENT_COLOR: Color = Color::rgb(0x00, 0x78, 0xD4);
++pub const LINE_COLOR: Color = Color::rgb(0x45, 0x45, 0x45);
++pub const CALENDAR_COLOR: Color = Color::rgba(0x20, 0x20, 0x20, 240);

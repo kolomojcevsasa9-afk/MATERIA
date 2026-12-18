@@ -5,6 +5,6 @@ shallow_clone = true
 [build]
 template = "custom"
 script = """
-mkdir -pv "${COOKBOOK_STAGE}/usr/share/backgrounds/cosmic"
-cp -rv "${COOKBOOK_SOURCE}"/original/* "${COOKBOOK_STAGE}/usr/share/backgrounds/cosmic"
+mkdir -pv "${COOKBOOK_STAGE}/usr/share/backgrounds/materia"
+cp -rv "${COOKBOOK_SOURCE}"/original/* "${COOKBOOK_STAGE}/usr/share/backgrounds/materia"
 """

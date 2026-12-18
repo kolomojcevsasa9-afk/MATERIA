@@ -9,12 +9,20 @@ patches = [
 ]
 script = """
 DYNAMIC_INIT
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/libtool.m4 ./m4/
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/libtool.m4 ./libcharset/m4/
-cp -fp ${COOKBOOK_HOST_SYSROOT}/share/libtool/build-aux/ltmain.sh ./build-aux/
-cp -fp ${COOKBOOK_HOST_SYSROOT}/share/libtool/build-aux/ltmain.sh ./libcharset/build-aux/
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/ltversion.m4 ./m4/
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/ltversion.m4 ./libcharset/m4/
+libtool_m4="${COOKBOOK_HOST_SYSROOT}/share/aclocal/libtool.m4"
+[ -f "$libtool_m4" ] || libtool_m4="/usr/share/aclocal/libtool.m4"
+cp "$libtool_m4" ./m4/
+cp "$libtool_m4" ./libcharset/m4/
+
+ltmain_sh="${COOKBOOK_HOST_SYSROOT}/share/libtool/build-aux/ltmain.sh"
+[ -f "$ltmain_sh" ] || ltmain_sh="/usr/share/libtool/build-aux/ltmain.sh"
+cp -fp "$ltmain_sh" ./build-aux/
+cp -fp "$ltmain_sh" ./libcharset/build-aux/
+
+ltversion_m4="${COOKBOOK_HOST_SYSROOT}/share/aclocal/ltversion.m4"
+[ -f "$ltversion_m4" ] || ltversion_m4="$libtool_m4"
+cp "$ltversion_m4" ./m4/
+cp "$ltversion_m4" ./libcharset/m4/
 
 autotools_recursive_regenerate -I$(realpath ./m4) -I$(realpath ./srcm4)
 """

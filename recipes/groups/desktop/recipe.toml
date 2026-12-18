@@ -2,10 +2,10 @@
 [package]
 dependencies = [
     "server",
-    "cosmic-edit",
-    "cosmic-files",
-    "cosmic-icons",
-    "cosmic-term",
+    "materia-edit",
+    "materia-files",
+    "materia-icons",
+    "materia-term",
     "dejavu",
     "file",
     "freefont",

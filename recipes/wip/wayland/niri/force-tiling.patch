@@ -1,0 +1,16 @@
+diff --git a/resources/default-config.kdl b/resources/default-config.kdl
+index fe84667..5d326c3 100644
+--- a/resources/default-config.kdl
++++ b/resources/default-config.kdl
+@@ -329,6 +329,11 @@ window-rule {
+     open-floating true
+ }
+ 
++// Open all windows in the tiling layout instead of automatic floating.
++window-rule {
++    open-floating false
++}
++
+ // Example: block out two password managers from screen capture.
+ // (This example rule is commented out with a "/-" in front.)
+ /-window-rule {

@@ -4,13 +4,10 @@ description = "Library for cross-language foreign function interfaces"
 [source]
 tar = "https://github.com/libffi/libffi/releases/download/v3.4.5/libffi-3.4.5.tar.gz"
 blake3 = "f9a2cfe1d2ac8d211c18c99f9cfafe5537925101bfb92c2d44d844680dd82264"
-script = """
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/libtool.m4 ./m4/
-cp -fp ${COOKBOOK_HOST_SYSROOT}/share/libtool/build-aux/ltmain.sh ./
-cp ${COOKBOOK_HOST_SYSROOT}/share/aclocal/ltversion.m4 ./m4/
-
-autotools_recursive_regenerate -I$(realpath ./m4)
-"""
+# Note: do not copy libtool.m4/ltmain.sh from the host here. The new repo tool's
+# autotools_recursive_regenerate is a no-op, so mixing host libtool 2.6.2 files
+# with the tarball's own libtool 2.4.7 configure breaks the build with
+# "libtool: Version mismatch error". The upstream tarball is self-consistent.
 
 [build]
 template = "custom"

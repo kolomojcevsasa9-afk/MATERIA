@@ -1,0 +1,16 @@
+--- a/launcher/src/main.rs
++++ b/launcher/src/main.rs
+@@ -40,12 +40,12 @@
+ }
+ 
+ fn icon_size() -> i32 {
+-    48 * SCALE.load(Ordering::Relaxed) as i32
++    32 * SCALE.load(Ordering::Relaxed) as i32
+ }
+ 
+ fn icon_small_size() -> i32 {
+-    32 * SCALE.load(Ordering::Relaxed) as i32
++    24 * SCALE.load(Ordering::Relaxed) as i32
+ }
+ 
+ #[cfg(target_os = "redox")]

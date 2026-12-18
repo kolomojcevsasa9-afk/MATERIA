@@ -23,7 +23,7 @@ cp -rv "${COOKBOOK_SOURCE}/res/icons/hicolor/" "${COOKBOOK_STAGE}/usr/share/icon
 """
 
 [package]
-description = "Graphical system monitor from COSMIC desktop"
+description = "Graphical system monitor from MATERIA desktop"
 dependencies = [
     "libxkbcommon",
 ]

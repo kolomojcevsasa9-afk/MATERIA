@@ -314,6 +314,13 @@ pub fn fetch(recipe: &CookRecipe, check_source: bool, logger: &PtyOut) -> Result
                         .arg("--hard")
                         .arg("--recurse-submodules");
                     run_command(command, logger)?;
+
+                    // Remove untracked and ignored files (like files created by
+                    // previous patch runs) so patches can be applied again
+                    let mut command = Command::new("git");
+                    command.arg("-C").arg(&source_dir);
+                    command.arg("clean").arg("-fdx");
+                    run_command(command, logger)?;
                 }
 
                 if let Some(rev) = rev {

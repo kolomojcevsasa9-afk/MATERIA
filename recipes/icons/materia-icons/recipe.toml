@@ -1,5 +1,5 @@
 [package]
-description = "Icons from COSMIC desktop"
+description = "Icons from MATERIA desktop"
 
 [source]
 git = "https://github.com/pop-os/cosmic-icons.git"

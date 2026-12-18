@@ -14,7 +14,7 @@ export RUSTONIG_DYNAMIC_LIBONIG=1
 cookbook_cargo --no-default-features
 
 mkdir -pv "${COOKBOOK_STAGE}/usr/share/ui/apps"
-cp -v "${COOKBOOK_RECIPE}/manifest" "${COOKBOOK_STAGE}/usr/share/ui/apps/30_cosmic-edit"
+cp -v "${COOKBOOK_RECIPE}/manifest" "${COOKBOOK_STAGE}/usr/share/ui/apps/30_materia-edit"
 #TODO: install with just?
 APPID="com.system76.CosmicEdit"
 mkdir -pv "${COOKBOOK_STAGE}/usr/share/applications/"
@@ -26,7 +26,7 @@ cp -rv "${COOKBOOK_SOURCE}/res/icons/hicolor/" "${COOKBOOK_STAGE}/usr/share/icon
 """
 
 [package]
-description = "Graphical text editor from COSMIC desktop"
+description = "Graphical text editor from MATERIA desktop"
 dependencies = [
     "libxkbcommon",
 ]

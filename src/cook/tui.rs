@@ -66,6 +66,9 @@ pub fn render_build_log<'a>(
         };
 
         let end = cmp::min(panel_height + start, total_log_lines - 1);
+        // Guard against a zero-height terminal (headless runs), where
+        // scrolling math above can produce start > end.
+        let start = cmp::min(start, end);
 
         log_text[start..end]
             .iter()

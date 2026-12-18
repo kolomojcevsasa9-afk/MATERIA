@@ -1,0 +1,32 @@
+diff --git i/drivers/inputd/src/main.rs w/drivers/inputd/src/main.rs
+index 4d849c8..f6a85a4 100644
+--- i/drivers/inputd/src/main.rs
++++ w/drivers/inputd/src/main.rs
+@@ -410,15 +410,18 @@ impl SchemeSync for InputScheme<'_> {
+             let mut new_active_opt = None;
+             match events[i].to_option() {
+                 EventOption::Key(mut key_event) => match key_event.scancode {
+-                    f @ orbclient::K_F1..=orbclient::K_F10 if self.super_key => {
+-                        new_active_opt = Some((f - 0x3A) as usize);
+-                    }
+-                    orbclient::K_F11 if self.super_key => {
+-                        new_active_opt = Some(11);
+-                    }
+-                    orbclient::K_F12 if self.super_key => {
+-                        new_active_opt = Some(12);
+-                    }
++                    // The compositor (niri) is the single UI surface of the system: all
++                    // keybinds are handled by niri itself, so inputd must not react to
++                    // Super+Fn and switch VTs behind the compositor's back.
++                    // f @ orbclient::K_F1..=orbclient::K_F10 if self.super_key => {
++                    //     new_active_opt = Some((f - 0x3A) as usize);
++                    // }
++                    // orbclient::K_F11 if self.super_key => {
++                    //     new_active_opt = Some(11);
++                    // }
++                    // orbclient::K_F12 if self.super_key => {
++                    //     new_active_opt = Some(12);
++                    // }
+                     orbclient::K_SUPER => {
+                         self.super_key = key_event.pressed;
+                     }

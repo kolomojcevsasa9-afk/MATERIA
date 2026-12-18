@@ -1,18 +1,29 @@
-#TODO not compiled or tested
-#TODO enable "backend_winit" and "renderer_pixman" feature flags from smithay
-# configuration: https://github.com/YaLTeR/niri#installation
+# niri scrollable-tiling Wayland compositor for Redox
+# Uses a 2025-07-13 commit compatible with the Redox smithay fork (jackpot51/smithay branch=redox)
+# configuration: https://github.com/niri-wm/niri#installation
 [source]
-git = "https://github.com/YaLTeR/niri"
+git = "https://github.com/niri-wm/niri"
+rev = "bb40a35ccf6edbe2c838686562cbdad1ef98ce72"
 shallow_clone = true
+patches = ["redox.patch"]
+
 [build]
 template = "custom"
 dependencies = [
+    "cairo",
     "libwayland",
+    "libxkbcommon",
+    "mesa",
+    "pango",
+    "pixman",
 ]
 script = """
 DYNAMIC_INIT
-cookbook_cargo --no-default-features
-mkdir -pv "${COOKBOOK_STAGE}"/usr/bin
+# Cargo.lock from upstream doesn't match our patched Cargo.toml (smithay fork)
+rm -f "${COOKBOOK_SOURCE}/Cargo.lock"
+python3 "${COOKBOOK_ROOT}/fix.py"
+COOKBOOK_CARGO_FLAGS=()
+bin_name="niri" bin_final_name="niri" bin_flags="--no-default-features --package niri" cookbook_cargo_build
 mkdir -pv "${COOKBOOK_STAGE}"/usr/share/wayland-sessions
 mkdir -pv "${COOKBOOK_STAGE}"/usr/share/xdg-desktop-portal
 cp -rv "${COOKBOOK_SOURCE}"/resources/niri-session "${COOKBOOK_STAGE}"/usr/bin

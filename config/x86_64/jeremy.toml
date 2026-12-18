@@ -12,9 +12,9 @@ filesystem_size = 16384
 
 # GUI Apps
 #boxedwine = {}
-#cosmic-player = {}
-#cosmic-settings = {}
-#cosmic-store = {}
+#materia-player = {}
+#materia-settings = {}
+#materia-store = {}
 #qemu = {} # not building
 schismtracker = {}
 
@@ -69,7 +69,7 @@ cmatrix = {}
 cpal = {}
 #glutin = {}
 #hematite = {} # not building
-#libcosmic = {}
+#libmateria = {}
 #osdemo = {} # does not show anything
 #pathfinder = {} # not building
 procedural-wallpapers-rs = {}

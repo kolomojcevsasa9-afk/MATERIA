@@ -1,8 +1,8 @@
-name=COSMIC Media Player
+name=MATERIA Media Player
 binary=/usr/bin/cosmic-player
 icon=/usr/share/icons/apps/multimedia-photo-viewer.png
 author=Jeremy Soller
-description=COSMIC Media Player
+description=MATERIA Media Player
 accept=*.avi
 accept=*.mkv
 accept=*.mov

@@ -13,10 +13,10 @@ filesystem_size = 2048
 [packages]
 adwaita-icon-theme = {}
 bash = {}
-cosmic-app-library = {}
-cosmic-comp = {}
+materia-app-library = {}
+materia-comp = {}
 gtk3 = {}
-libcosmic-wayland = {}
+libmateria-wayland = {}
 libxcursor = {}
 iced-wayland = {}
 mesa = {}

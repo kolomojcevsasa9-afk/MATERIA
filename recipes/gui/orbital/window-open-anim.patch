@@ -1,0 +1,309 @@
+diff --git i/src/scheme.rs w/src/scheme.rs
+index c167a0e..ddcda7e 100644
+--- i/src/scheme.rs
++++ w/src/scheme.rs
+@@ -1,6 +1,7 @@
+ use std::num::NonZero;
+ use std::os::fd::BorrowedFd;
+ use std::rc::Rc;
++use std::time::{Duration, Instant};
+ use std::str::FromStr;
+ use std::sync::Arc;
+ use std::{cmp, collections::BTreeMap, fs, str};
+@@ -105,6 +106,8 @@ pub struct OrbitalScheme {
+     last_popup_rect: Option<Rect>,
+     shortcuts_widget: ShortcutsWidget,
+     fps_widget: FpsWidget,
++    // Window currently playing its open animation, with its start time
++    open_anim: Option<(WindowId, Instant)>,
+ }
+ 
+ impl OrbitalScheme {
+@@ -166,6 +169,7 @@ impl OrbitalScheme {
+             last_popup_rect: None,
+             shortcuts_widget: ShortcutsWidget::new(),
+             fps_widget: FpsWidget::new(),
++            open_anim: None,
+         };
+ 
+         orbital_scheme.update_cursor(0, 0, CursorKind::LeftPtr);
+@@ -487,18 +491,54 @@ impl OrbitalScheme {
+         Ok(window.properties())
+     }
+ 
++    /// Animation parameters for a window opening: `(offset_y, alpha)`, where alpha is
++    /// fixed point with 1024 == 100%. Returns None when the animation is finished.
++    fn open_anim_params(start: Instant, scale: u32) -> Option<(i32, i32)> {
++        const DURATION_MS: u128 = 180;
++        const MAX_OFFSET: i64 = 24;
++
++        let elapsed = start.elapsed().as_millis();
++        if elapsed >= DURATION_MS {
++            return None;
++        }
++        let p = (elapsed * 1024 / DURATION_MS) as i64;
++        // ease-out cubic
++        let e = 1024 - (1024 - p) * (1024 - p) / 1024;
++        let dy = ((1024 - e) * MAX_OFFSET * scale as i64 / 1024) as i32;
++        Some((dy, e as i32))
++    }
++
++    /// Play the window open animation, blocking until it is finished
++    fn run_open_anim(&mut self, id: WindowId) {
++        let start = Instant::now();
++        self.open_anim = Some((id, start));
++        while Self::open_anim_params(start, self.compositor.scale()).is_some() {
++            std::thread::sleep(Duration::from_millis(8));
++            self.redraw();
++        }
++        self.open_anim = None;
++        self.redraw();
++    }
++
+     /// Called to flush a window. It's usually a good idea to redraw here.
+     pub fn handle_window_sync(&mut self, id: WindowId, damages: Option<Vec<Rect>>) -> Result<()> {
+-        let window = self.windows.get_mut(&id).ok_or(Error::new(EBADF))?;
+-        window.handle_window_sync(&damages);
+-        let rect = window.rect();
+-        if let Some(damages) = damages {
+-            for damage in damages {
+-                let dmgr = rect.intersection(&damage.translate(rect.left(), rect.top()));
+-                self.compositor.schedule(dmgr);
++        let first_sync = self.windows.get(&id).map(|w| !w.animated).unwrap_or(false);
++        {
++            let window = self.windows.get_mut(&id).ok_or(Error::new(EBADF))?;
++            window.handle_window_sync(&damages);
++            let rect = window.rect();
++            if let Some(damages) = damages {
++                for damage in damages {
++                    let dmgr = rect.intersection(&damage.translate(rect.left(), rect.top()));
++                    self.compositor.schedule(dmgr);
++                }
++            } else {
++                self.compositor.schedule(rect);
+             }
+-        } else {
+-            self.compositor.schedule(rect);
++            window.animated = true;
++        }
++        if first_sync && self.windows.get(&id).map(|w| !w.hidden).unwrap_or(false) {
++            self.run_open_anim(id);
+         }
+         Ok(())
+     }
+@@ -631,11 +671,19 @@ impl OrbitalScheme {
+             }
+         }
+ 
++        let open_anim = self.open_anim;
++        let anim_scale = self.compositor.scale();
+         self.compositor.redraw(|display, rect| {
+             display.rect(&rect, self.config.background_color.into());
+ 
+             for (id, focused) in self.order.iter_back_to_front() {
+                 if let Some(window) = self.windows.get(&id) {
++                    let anim = match open_anim {
++                        Some((anim_id, start)) if anim_id == id => {
++                            OrbitalScheme::open_anim_params(start, anim_scale)
++                        }
++                        _ => None,
++                    };
+                     window.draw_title(
+                         display,
+                         &rect,
+@@ -650,8 +698,9 @@ impl OrbitalScheme {
+                         } else {
+                             &self.window_close_unfocused
+                         },
++                        anim,
+                     );
+-                    window.draw(display, &rect);
++                    window.draw(display, &rect, anim);
+                 }
+             }
+ 
+diff --git i/src/window.rs w/src/window.rs
+index 590bbd0..fd7329c 100644
+--- i/src/window.rs
++++ w/src/window.rs
+@@ -6,7 +6,7 @@ use crate::{
+ };
+ use orbclient::{
+     Color, Event, Renderer, WindowFlag, WindowFlags,
+-    image::{Image, ImageAligned},
++    image::{Image, ImageAligned, ImageRoi},
+     rect::{Rect, RectAlignment, RectEdge},
+ };
+ use orbfont::Font;
+@@ -49,10 +49,35 @@ pub struct Window {
+     pub mouse_grab: bool,
+     pub mouse_relative: bool,
+     pub maps: usize,
++    /// Set to true after the window open animation has been played
++    pub animated: bool,
+ 
+     config: Rc<Config>,
+ }
+ 
++/// Build a copy of an image with its alpha channel scaled by `alpha` (fixed point, 1024 == 100%)
++fn faded_image(image_roi: &ImageRoi, w: u32, h: u32, alpha: i32) -> Image {
++    let mut data = Vec::with_capacity((w * h) as usize);
++    for row in image_roi.rows() {
++        for pixel in row {
++            let pixel = *pixel;
++            let a = ((pixel.data >> 24) & 0xFF) as u32 * alpha as u32 / 1024;
++            data.push(Color {
++                data: (pixel.data & 0x00FF_FFFF) | (a << 24),
++            });
++        }
++    }
++    Image::from_data(w, h, data.into_boxed_slice()).unwrap_or_else(Image::empty)
++}
++
++/// Scale a color's alpha by `alpha` (fixed point, 1024 == 100%)
++fn faded_color(color: Color, alpha: i32) -> Color {
++    let a = ((color.data >> 24) & 0xFF) as u32 * alpha as u32 / 1024;
++    Color {
++        data: (color.data & 0x00FF_FFFF) | (a << 24),
++    }
++}
++
+ const TITLE_HEIGHT: u32 = 28;
+ const TITLE_TEXT_HEIGHT: u32 = 16;
+ const BORDER_WIDTH: u32 = 8;
+@@ -91,6 +116,7 @@ impl Window {
+             mouse_grab: false,
+             mouse_relative: false,
+             maps: 0,
++            animated: false,
+             config,
+         }
+     }
+@@ -200,20 +226,22 @@ impl Window {
+         focused: bool,
+         window_max: &Image,
+         window_close: &Image,
++        anim: Option<(i32, i32)>,
+     ) {
++        let (dy, alpha) = anim.unwrap_or((0, 1024));
+         let bar_color = Color::from(self.config.bar_color);
+         let bar_highlight_color = Color::from(self.config.bar_highlight_color);
+ 
+-        let title_rect = self.title_rect();
++        let title_rect = self.title_rect().translate(0, dy);
+         let title_intersect = rect.intersection(&title_rect);
+         if !title_intersect.is_empty() {
+             let scale = self.scale as i32;
+             display.rect(
+                 &title_intersect,
+                 if focused {
+-                    bar_highlight_color
++                    faded_color(bar_highlight_color, alpha)
+                 } else {
+-                    bar_color
++                    faded_color(bar_color, alpha)
+                 },
+             );
+ 
+@@ -225,6 +253,20 @@ impl Window {
+                 } else {
+                     &self.title_image_unfocused
+                 };
++                let title_image_faded;
++                let title_image = if alpha < 1024 {
++                    let w = title_image.width();
++                    let h = title_image.height();
++                    title_image_faded = faded_image(
++                        &title_image.roi(&Rect::new(0, 0, w, h)),
++                        w,
++                        h,
++                        alpha,
++                    );
++                    &title_image_faded
++                } else {
++                    title_image
++                };
+                 let image_rect = Rect::new(
+                     x,
+                     title_rect.top() + 6 * scale,
+@@ -252,6 +294,23 @@ impl Window {
+                     );
+                     let image_intersect = rect.intersection(&image_rect);
+                     if !image_intersect.is_empty() {
++                        let window_max_faded;
++                        let window_max = if alpha < 1024 {
++                            window_max_faded = faded_image(
++                                &window_max.roi(&Rect::new(
++                                    0,
++                                    0,
++                                    window_max.width(),
++                                    window_max.height(),
++                                )),
++                                window_max.width(),
++                                window_max.height(),
++                                alpha,
++                            );
++                            &window_max_faded
++                        } else {
++                            window_max
++                        };
+                         display.roi_mut(&image_intersect).blend(&window_max.roi(
+                             &image_intersect.translate(-image_rect.left(), -image_rect.top()),
+                         ));
+@@ -270,6 +329,23 @@ impl Window {
+                     );
+                     let image_intersect = rect.intersection(&image_rect);
+                     if !image_intersect.is_empty() {
++                        let window_close_faded;
++                        let window_close = if alpha < 1024 {
++                            window_close_faded = faded_image(
++                                &window_close.roi(&Rect::new(
++                                    0,
++                                    0,
++                                    window_close.width(),
++                                    window_close.height(),
++                                )),
++                                window_close.width(),
++                                window_close.height(),
++                                alpha,
++                            );
++                            &window_close_faded
++                        } else {
++                            window_close
++                        };
+                         display.roi_mut(&image_intersect).blend(&window_close.roi(
+                             &image_intersect.translate(-image_rect.left(), -image_rect.top()),
+                         ));
+@@ -279,8 +355,9 @@ impl Window {
+         }
+     }
+ 
+-    pub fn draw(&self, display: &mut Display, rect: &Rect) {
+-        let self_rect = self.rect();
++    pub fn draw(&self, display: &mut Display, rect: &Rect, anim: Option<(i32, i32)>) {
++        let (dy, alpha) = anim.unwrap_or((0, 1024));
++        let self_rect = self.rect().translate(0, dy);
+         let intersect = self_rect.intersection(rect);
+         if !intersect.is_empty() {
+             let window_rect = intersect.translate(-self_rect.left(), -self_rect.top());
+@@ -302,7 +379,19 @@ impl Window {
+                     Color::BLACK,
+                 );
+             }
+-            if self.transparent {
++            if alpha < 1024 {
++                let (source, w, h) = if self.transparent {
++                    (
++                        &self.image_shadow,
++                        self.image_shadow.width(),
++                        self.image_shadow.height(),
++                    )
++                } else {
++                    (&self.image, self.image.width(), self.image.height())
++                };
++                let faded = faded_image(&source.roi(&Rect::new(0, 0, w, h)), w, h, alpha);
++                display.roi_mut(&intersect).blend(&faded.roi(&image_rect));
++            } else if self.transparent {
+                 // using "image_shadow" which is copied from "handle_window_sync"
+                 display
+                     .roi_mut(&intersect)

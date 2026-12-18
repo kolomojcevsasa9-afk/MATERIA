@@ -1,0 +1,2368 @@
+diff --git i/Cargo.toml w/Cargo.toml
+index 5a35b6d..25766eb 100644
+--- i/Cargo.toml
++++ w/Cargo.toml
+@@ -27,14 +27,12 @@ tracy-client = { version = "0.18.2", default-features = false }
+ 
+ [workspace.dependencies.smithay]
+ # version = "0.4.1"
+-git = "https://github.com/Smithay/smithay.git"
++git = "https://github.com/jackpot51/smithay.git"
++branch = "redox"
+ # path = "../smithay"
+ default-features = false
+ 
+-[workspace.dependencies.smithay-drm-extras]
+-# version = "0.1.0"
+-git = "https://github.com/Smithay/smithay.git"
+-# path = "../smithay/smithay-drm-extras"
++
+ 
+ [package]
+ name = "niri"
+@@ -53,7 +51,6 @@ keywords = ["wayland", "compositor", "tiling", "smithay", "wm"]
+ anyhow.workspace = true
+ arrayvec = "0.7.6"
+ async-channel = "2.5.0"
+-async-io = { version = "2.4.1", optional = true }
+ atomic = "0.6.1"
+ bitflags.workspace = true
+ bytemuck = { version = "1.23.1", features = ["derive"] }
+@@ -61,56 +58,53 @@ calloop = { version = "0.14.2", features = ["executor", "futures-io"] }
+ clap = { workspace = true, features = ["string"] }
+ clap_complete = "4.5.55"
+ directories = "6.0.0"
+-drm-ffi = "0.9.0"
++drm-ffi = { version = "0.9.0", optional = true }
+ fastrand = "2.3.0"
+ futures-util = { version = "0.3.31", default-features = false, features = ["std", "io"] }
+ git-version = "0.3.9"
+ glam = "0.30.4"
+-input = { version = "0.9.1", features = ["libinput_1_21"] }
++input = { version = "0.9.1", features = ["libinput_1_21"], optional = true }
+ keyframe = { version = "1.1.1", default-features = false }
+ libc = "0.2.174"
+-libdisplay-info = "0.2.2"
++libdisplay-info = { version = "0.2.2", optional = true }
+ log = { version = "0.4.27", features = ["max_level_trace", "release_max_level_debug"] }
+ niri-config = { version = "25.5.1", path = "niri-config" }
+ niri-ipc = { version = "25.5.1", path = "niri-ipc", features = ["clap"] }
+ ordered-float = "5.0.0"
+ pango = { version = "0.20.12", features = ["v1_44"] }
+ pangocairo = "0.20.10"
+-pipewire = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", optional = true, features = ["v0_3_33"] }
+ png = "0.17.16"
+ portable-atomic = { version = "1.11.1", default-features = false, features = ["float"] }
+ profiling = "1.0.17"
+ sd-notify = "0.4.5"
+ serde.workspace = true
+ serde_json.workspace = true
+-smithay-drm-extras.workspace = true
+ tracing-subscriber.workspace = true
+ tracing.workspace = true
+ tracy-client.workspace = true
+-url = { version = "2.5.4", optional = true }
+ wayland-backend = "0.3.10"
+ wayland-scanner = "0.31.6"
+ xcursor = "0.3.10"
+-zbus = { version = "5.8.0", optional = true }
+ 
+ [dependencies.smithay]
+ workspace = true
+ features = [
+-    "backend_drm",
+-    "backend_egl",
+-    "backend_gbm",
+-    "backend_libinput",
+-    "backend_session_libseat",
+-    "backend_udev",
+     "backend_winit",
+     "desktop",
+     "renderer_gl",
+     "renderer_pixman",
+-    "renderer_multi",
+     "use_system_lib",
+     "wayland_frontend",
+ ]
+ 
++# Native Redox backend: DRM dumb-buffer framebuffer via the graphics scheme and input from inputd.
++[target.'cfg(target_os = "redox")'.dependencies]
++drm = "0.15.0"
++graphics-ipc = { git = "https://gitlab.redox-os.org/redox-os/base.git", rev = "c4f68cdce365713a9557c84a98642226ae62b073" }
++inputd = { git = "https://gitlab.redox-os.org/redox-os/base.git", rev = "c4f68cdce365713a9557c84a98642226ae62b073" }
++libredox = "0.2.0"
++orbclient = "0.4.6"
++
+ [dev-dependencies]
+ approx = "0.5.1"
+ calloop-wayland-source = "0.4.0"
+@@ -121,14 +115,40 @@ rayon = "1.10.0"
+ wayland-client = "0.31.10"
+ xshell = "0.2.7"
+ 
++# Redox forks (same as the smithay redox fork uses internally; [patch] only applies from the workspace root)
++[patch.crates-io]
++wayland-backend = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-client = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-cursor = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-egl = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-protocols = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-protocols-misc = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-protocols-wlr = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-server = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++wayland-sys = { git = "https://github.com/jackpot51/wayland-rs.git", branch = "redox" }
++winit = { git = "https://github.com/jackpot51/winit.git", branch = "redox-0.30" }
++
+ [features]
+-default = ["dbus", "systemd", "xdp-gnome-screencast"]
+-# Enables D-Bus support (serve various freedesktop and GNOME interfaces, power button handling).
+-dbus = ["dep:zbus", "dep:async-io", "dep:url"]
+-# Enables systemd integration (global environment, apps in transient scopes).
+-systemd = ["dbus"]
++default = []
++# Enables the TTY (DRM) backend. Requires libdrm, gbm, udev, libinput - not available on Redox.
++tty-backend = [
++    "dep:drm-ffi",
++    "dep:input",
++    "dep:libdisplay-info",
++    "niri-config/libinput",
++    "smithay/backend_drm",
++    "smithay/backend_gbm",
++    "smithay/backend_libinput",
++    "smithay/backend_session_libseat",
++    "smithay/backend_udev",
++    "smithay/renderer_multi",
++]
++# Enables D-Bus support (not available on Redox).
++dbus = []
++# Enables systemd integration (not available on Redox).
++systemd = []
+ # Enables screencasting support through xdg-desktop-portal-gnome.
+-xdp-gnome-screencast = ["dbus", "pipewire"]
++xdp-gnome-screencast = []
+ # Enables the Tracy profiler instrumentation.
+ profile-with-tracy = ["profiling/profile-with-tracy", "tracy-client/default"]
+ # Enables the on-demand Tracy profiler instrumentation.
+diff --git i/niri-config/Cargo.toml w/niri-config/Cargo.toml
+index 54e0317..5052555 100644
+--- i/niri-config/Cargo.toml
++++ w/niri-config/Cargo.toml
+@@ -14,10 +14,15 @@ knuffel = "3.2.0"
+ miette = { version = "5.10.0", features = ["fancy-no-backtrace"] }
+ niri-ipc = { version = "25.5.1", path = "../niri-ipc" }
+ regex = "1.11.1"
+-smithay = { workspace = true, features = ["backend_libinput"] }
++smithay = { workspace = true }
+ tracing.workspace = true
+ tracy-client.workspace = true
+ 
++[features]
++default = []
++# Enables libinput bindings (only available with the TTY backend).
++libinput = ["smithay/backend_libinput"]
++
+ [dev-dependencies]
+ insta.workspace = true
+ pretty_assertions = "1.4.1"
+diff --git i/niri-config/src/lib.rs w/niri-config/src/lib.rs
+index 0606787..9af98ce 100644
+--- i/niri-config/src/lib.rs
++++ w/niri-config/src/lib.rs
+@@ -21,6 +21,7 @@ use smithay::backend::renderer::Color32F;
+ use smithay::input::keyboard::keysyms::KEY_NoSymbol;
+ use smithay::input::keyboard::xkb::{keysym_from_name, KEYSYM_CASE_INSENSITIVE};
+ use smithay::input::keyboard::{Keysym, XkbConfig};
++#[cfg(feature = "libinput")]
+ use smithay::reexports::input;
+ 
+ pub const DEFAULT_BACKGROUND_COLOR: Color = Color::from_array_unpremul([0.25, 0.25, 0.25, 1.]);
+@@ -301,6 +302,7 @@ pub enum ClickMethod {
+     ButtonAreas,
+ }
+ 
++#[cfg(feature = "libinput")]
+ impl From<ClickMethod> for input::ClickMethod {
+     fn from(value: ClickMethod) -> Self {
+         match value {
+@@ -316,6 +318,7 @@ pub enum AccelProfile {
+     Flat,
+ }
+ 
++#[cfg(feature = "libinput")]
+ impl From<AccelProfile> for input::AccelProfile {
+     fn from(value: AccelProfile) -> Self {
+         match value {
+@@ -333,6 +336,7 @@ pub enum ScrollMethod {
+     OnButtonDown,
+ }
+ 
++#[cfg(feature = "libinput")]
+ impl From<ScrollMethod> for input::ScrollMethod {
+     fn from(value: ScrollMethod) -> Self {
+         match value {
+@@ -350,6 +354,7 @@ pub enum TapButtonMap {
+     LeftMiddleRight,
+ }
+ 
++#[cfg(feature = "libinput")]
+ impl From<TapButtonMap> for input::TapButtonMap {
+     fn from(value: TapButtonMap) -> Self {
+         match value {
+diff --git i/src/backend/headless.rs w/src/backend/headless.rs
+index 3c96f73..2ee2476 100644
+--- i/src/backend/headless.rs
++++ w/src/backend/headless.rs
+@@ -44,6 +44,7 @@ impl Headless {
+                 size: (0, 0).into(),
+                 subpixel: Subpixel::Unknown,
+                 make: make.clone(),
++                serial_number: serial.clone(),
+                 model: model.clone(),
+             },
+         );
+diff --git i/src/backend/mod.rs w/src/backend/mod.rs
+index 6fdd2ea..a7b273c 100644
+--- i/src/backend/mod.rs
++++ w/src/backend/mod.rs
+@@ -11,7 +11,9 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+ use crate::niri::Niri;
+ use crate::utils::id::IdCounter;
+ 
++#[cfg(feature = "tty-backend")]
+ pub mod tty;
++#[cfg(feature = "tty-backend")]
+ pub use tty::Tty;
+ 
+ pub mod winit;
+@@ -20,11 +22,19 @@ pub use winit::Winit;
+ pub mod headless;
+ pub use headless::Headless;
+ 
++#[cfg(target_os = "redox")]
++pub mod redox;
++#[cfg(target_os = "redox")]
++pub use redox::Redox;
++
+ #[allow(clippy::large_enum_variant)]
+ pub enum Backend {
++    #[cfg(feature = "tty-backend")]
+     Tty(Tty),
+     Winit(Winit),
+     Headless(Headless),
++    #[cfg(target_os = "redox")]
++    Redox(Redox),
+ }
+ 
+ #[derive(PartialEq, Eq)]
+@@ -57,17 +67,23 @@ impl OutputId {
+ impl Backend {
+     pub fn init(&mut self, niri: &mut Niri) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.init(niri),
+             Backend::Winit(winit) => winit.init(niri),
+             Backend::Headless(headless) => headless.init(niri),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.init(niri),
+         }
+     }
+ 
+     pub fn seat_name(&self) -> String {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.seat_name(),
+             Backend::Winit(winit) => winit.seat_name(),
+             Backend::Headless(headless) => headless.seat_name(),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.seat_name(),
+         }
+     }
+ 
+@@ -76,9 +92,12 @@ impl Backend {
+         f: impl FnOnce(&mut GlesRenderer) -> T,
+     ) -> Option<T> {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.with_primary_renderer(f),
+             Backend::Winit(winit) => winit.with_primary_renderer(f),
+             Backend::Headless(headless) => headless.with_primary_renderer(f),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.with_primary_renderer(f),
+         }
+     }
+ 
+@@ -89,9 +108,12 @@ impl Backend {
+         target_presentation_time: Duration,
+     ) -> RenderResult {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.render(niri, output, target_presentation_time),
+             Backend::Winit(winit) => winit.render(niri, output),
+             Backend::Headless(headless) => headless.render(niri, output),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.render(niri, output),
+         }
+     }
+ 
+@@ -104,55 +126,77 @@ impl Backend {
+                     ModKey::Alt
+                 }
+             }),
+-            Backend::Tty(_) | Backend::Headless(_) => config.input.mod_key.unwrap_or(ModKey::Super),
++            #[cfg(feature = "tty-backend")]
++            Backend::Tty(_) => config.input.mod_key.unwrap_or(ModKey::Super),
++            Backend::Headless(_) => config.input.mod_key.unwrap_or(ModKey::Super),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => config.input.mod_key.unwrap_or(ModKey::Super),
+         }
+     }
+ 
+     pub fn change_vt(&mut self, vt: i32) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.change_vt(vt),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
+     pub fn suspend(&mut self) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.suspend(),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
+     pub fn toggle_debug_tint(&mut self) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.toggle_debug_tint(),
+             Backend::Winit(winit) => winit.toggle_debug_tint(),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.toggle_debug_tint(),
+         }
+     }
+ 
+     pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.import_dmabuf(dmabuf),
+             Backend::Winit(winit) => winit.import_dmabuf(dmabuf),
+             Backend::Headless(headless) => headless.import_dmabuf(dmabuf),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.import_dmabuf(dmabuf),
+         }
+     }
+ 
+     pub fn early_import(&mut self, surface: &WlSurface) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.early_import(surface),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
+     pub fn ipc_outputs(&self) -> Arc<Mutex<IpcOutputMap>> {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.ipc_outputs(),
+             Backend::Winit(winit) => winit.ipc_outputs(),
+             Backend::Headless(headless) => headless.ipc_outputs(),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(redox) => redox.ipc_outputs(),
+         }
+     }
+ 
+@@ -162,36 +206,49 @@ impl Backend {
+     ) -> Option<smithay::backend::allocator::gbm::GbmDevice<smithay::backend::drm::DrmDeviceFd>>
+     {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.primary_gbm_device(),
+             Backend::Winit(_) => None,
+             Backend::Headless(_) => None,
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => None,
+         }
+     }
+ 
+     pub fn set_monitors_active(&mut self, active: bool) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.set_monitors_active(active),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
+     pub fn set_output_on_demand_vrr(&mut self, niri: &mut Niri, output: &Output, enable_vrr: bool) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.set_output_on_demand_vrr(niri, output, enable_vrr),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
+     pub fn on_output_config_changed(&mut self, niri: &mut Niri) {
+         match self {
++            #[cfg(feature = "tty-backend")]
+             Backend::Tty(tty) => tty.on_output_config_changed(niri),
+             Backend::Winit(_) => (),
+             Backend::Headless(_) => (),
++            #[cfg(target_os = "redox")]
++            Backend::Redox(_) => (),
+         }
+     }
+ 
++    #[cfg(feature = "tty-backend")]
+     pub fn tty_checked(&mut self) -> Option<&mut Tty> {
+         if let Self::Tty(v) = self {
+             Some(v)
+@@ -200,6 +257,7 @@ impl Backend {
+         }
+     }
+ 
++    #[cfg(feature = "tty-backend")]
+     pub fn tty(&mut self) -> &mut Tty {
+         if let Self::Tty(v) = self {
+             v
+@@ -223,4 +281,13 @@ impl Backend {
+             panic!("backend is not Headless")
+         }
+     }
++
++    #[cfg(target_os = "redox")]
++    pub fn redox(&mut self) -> &mut Redox {
++        if let Self::Redox(v) = self {
++            v
++        } else {
++            panic!("backend is not Redox")
++        }
++    }
+ }
+diff --git i/src/backend/redox.rs w/src/backend/redox.rs
+new file mode 100644
+index 0000000..4958904
+--- /dev/null
++++ w/src/backend/redox.rs
+@@ -0,0 +1,775 @@
++//! Native Redox backend.
++//!
++//! Renders directly into the display framebuffer (a DRM dumb buffer provided by the graphics
++//! scheme) using a surfaceless EGL context (llvmpipe/swrast from Mesa), and reads input events
++//! from inputd's `/scheme/input/consumer` stream.
++
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::io;
++use std::mem;
++use std::os::fd::AsRawFd;
++use std::path::PathBuf;
++use std::process::Command;
++use std::rc::Rc;
++use std::sync::{Arc, Mutex};
++use std::time::{Duration, Instant};
++
++use drm::buffer::{Buffer, DrmFourcc};
++use drm::control::connector;
++use drm::control::{crtc, framebuffer, ClipRect, Device as _};
++use drm::{ClientCapability, Device as _};
++use graphics_ipc::{CpuBackedBuffer, DrmHandle};
++use inputd::{ConsumerHandle, ConsumerHandleEvent};
++use niri_config::{Config, OutputName};
++use orbclient::Event as OrbEvent;
++use smithay::backend::allocator::dmabuf::Dmabuf;
++use smithay::backend::allocator::Fourcc;
++use smithay::backend::egl::native::EGLSurfacelessDisplay;
++use smithay::backend::egl::{EGLContext, EGLDisplay};
++use smithay::backend::input::{
++    AbsolutePositionEvent, Axis, AxisRelativeDirection, AxisSource, ButtonState, Device,
++    DeviceCapability, Event, InputBackend, InputEvent, KeyState, KeyboardKeyEvent, Keycode,
++    PointerAxisEvent, PointerButtonEvent, PointerMotionAbsoluteEvent, PointerMotionEvent, UnusedEvent,
++};
++use smithay::backend::renderer::damage::OutputDamageTracker;
++use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
++use smithay::backend::renderer::{
++    Bind, DebugFlags, ExportMem, ImportDma, ImportEgl, Offscreen, Renderer, Texture,
++};
++use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
++use smithay::reexports::calloop::generic::Generic;
++use smithay::reexports::calloop::{Interest, LoopHandle, Mode as CalloopMode, PostAction};
++use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
++use smithay::utils::{Buffer as BufferCoord, Rectangle, Size};
++use smithay::wayland::presentation::Refresh;
++
++use super::{IpcOutputMap, OutputId, RenderResult};
++use crate::niri::{Niri, RedrawState, State};
++use crate::render_helpers::debug::draw_damage;
++use crate::render_helpers::{resources, shaders, RenderTarget};
++use crate::utils::{get_monotonic_time, logical_output};
++
++/// Returns the scheme path of an open file descriptor, e.g. `display.virtio-gpu/2` for an
++/// inputd consumer handle or `display.vesa/1` for the early boot framebuffer.
++fn fd_scheme_path(fd: std::os::fd::RawFd) -> io::Result<String> {
++    let mut buf = [0u8; 256];
++    let len = libredox::call::fpath(fd as usize, &mut buf).map_err(|err| {
++        io::Error::other(format!("fpath failed: {err}"))
++    })?;
++    let len = len.min(buf.len());
++    String::from_utf8(buf[..len].to_vec()).map_err(|err| io::Error::other(err.to_string()))
++}
++
++pub struct Redox {
++    config: Rc<RefCell<Config>>,
++    output: Output,
++    renderer: GlesRenderer,
++    offscreen: GlesTexture,
++    damage_tracker: OutputDamageTracker,
++    ipc_outputs: Arc<Mutex<IpcOutputMap>>,
++    drm: DrmHandle,
++    _connector: connector::Handle,
++    _crtc: crtc::Handle,
++    fb: framebuffer::Handle,
++    buffer: CpuBackedBuffer,
++    input: ConsumerHandle,
++    button_state: u8,
++    key_count: u32,
++    loop_handle: LoopHandle<'static, State>,
++}
++
++impl Redox {
++    pub fn new(
++        config: Rc<RefCell<Config>>,
++        event_loop: LoopHandle<'static, State>,
++    ) -> Result<Self, Box<dyn std::error::Error>> {
++        // Input first: it also provides the display file.
++        let input = ConsumerHandle::new_vt()?;
++
++        // Open the display (graphics scheme) and set up KMS on the first connected connector.
++        // Both vesad and the hardware drivers expose the same Redox DRM/KMS interface. In
++        // particular, do not reject display.vesa: it is the only display on standard VGA, but
++        // it supports dumb buffers and dirty framebuffer updates just like virtio-gpud.
++        let display_file = {
++            let deadline = Instant::now() + Duration::from_secs(30);
++            loop {
++                match input.open_display() {
++                    Ok(file) => {
++                        match fd_scheme_path(file.as_raw_fd()) {
++                            Ok(path) => info!("opened display {path}"),
++                            Err(err) => debug!("could not query display scheme path: {err}"),
++                        }
++                        break file;
++                    }
++                    Err(err) => {
++                        debug!("display not ready yet: {err}");
++                    }
++                }
++                if Instant::now() >= deadline {
++                    return Err("no display driver registered within 30s".into());
++                }
++                std::thread::sleep(Duration::from_millis(250));
++            }
++        };
++        let drm = DrmHandle::from_file(display_file)?;
++        drm.set_client_capability(ClientCapability::UniversalPlanes, true)?;
++
++        let res = drm.resource_handles()?;
++        let mut connected = None;
++        for &conn in res.connectors() {
++            if let Ok(info) = drm.get_connector(conn, true) {
++                if info.state() == connector::State::Connected {
++                    connected = Some((conn, info));
++                    break;
++                }
++            }
++        }
++        let (connector_handle, conn_info) =
++            connected.ok_or("no connected display connector found")?;
++
++        let drm_mode = conn_info.modes()[0];
++        let (width, height) = drm_mode.size();
++        let crtc_handle = res
++            .filter_crtcs(drm.get_encoder(conn_info.encoders()[0])?.possible_crtcs())
++            .into_iter()
++            .next()
++            .ok_or("no usable CRTC found")?;
++
++        let buffer = CpuBackedBuffer::new(
++            &drm,
++            (u32::from(width), u32::from(height)),
++            DrmFourcc::Argb8888,
++            32,
++        )?;
++        let fb = drm.add_framebuffer(buffer.buffer(), 32, 32)?;
++        drm.set_crtc(
++            crtc_handle,
++            Some(fb),
++            (0, 0),
++            &[connector_handle],
++            Some(drm_mode),
++        )?;
++
++        // Activate our VT now that the display is fully claimed, mirroring what Orbital does
++        // with the VT passed down by init: open the display first, then tell inputd to switch
++        // to us. The VT number comes from the consumer handle path (e.g. "display.virtio-gpu/2").
++        match fd_scheme_path(input.event_handle().as_raw_fd()) {
++            Ok(path) => match path.rsplit('/').next().and_then(|vt| vt.parse::<usize>().ok()) {
++                Some(vt) => match Command::new("inputd").arg("-A").arg(vt.to_string()).status() {
++                    Ok(status) if status.success() => {
++                        info!("activated VT #{vt}");
++                    }
++                    Ok(status) => {
++                        warn!("inputd -A {vt} exited with status: {status:?}");
++                    }
++                    Err(err) => {
++                        warn!("failed to run inputd -A {vt}: {err}");
++                    }
++                },
++                None => warn!("could not parse VT number from consumer path {path:?}"),
++            },
++            Err(err) => warn!("could not query consumer VT: {err}"),
++        }
++
++        // Smithay output wrapping the connector.
++        let name = format!("redox-{}", conn_info.interface_id());
++        let model = format!("{:?}", conn_info.interface());
++        let output = Output::new(
++            name.clone(),
++            PhysicalProperties {
++                size: conn_info
++                    .size()
++                    .map(|(w, h)| (w as i32, h as i32))
++                    .unwrap_or((0, 0))
++                    .into(),
++                subpixel: Subpixel::Unknown,
++                make: "Redox".into(),
++                serial_number: String::new(),
++                model: model.clone(),
++            },
++        );
++
++        let mode = Mode {
++            size: Size::from((i32::from(width), i32::from(height))),
++            refresh: 60_000,
++        };
++        output.change_current_state(Some(mode), None, None, None);
++        output.set_preferred(mode);
++
++        output.user_data().insert_if_missing(|| OutputName {
++            connector: name.clone(),
++            make: Some("Redox".to_string()),
++            model: Some(model),
++            serial: None,
++        });
++
++        let physical_properties = output.physical_properties();
++        let ipc_outputs = Arc::new(Mutex::new(HashMap::from([(
++            OutputId::next(),
++            niri_ipc::Output {
++                name: output.name(),
++                make: physical_properties.make,
++                model: physical_properties.model,
++                serial: None,
++                physical_size: None,
++                modes: vec![niri_ipc::Mode {
++                    width,
++                    height,
++                    refresh_rate: 60_000,
++                    is_preferred: true,
++                }],
++                current_mode: Some(0),
++                vrr_supported: false,
++                vrr_enabled: false,
++                logical: Some(logical_output(&output)),
++            },
++        )])));
++
++        // Renderer: surfaceless EGL (llvmpipe) + offscreen texture.
++        let egl_display = unsafe { EGLDisplay::new(EGLSurfacelessDisplay)? };
++        let egl_context = EGLContext::new(&egl_display)?;
++        let mut renderer = unsafe { GlesRenderer::new(egl_context)? };
++        let buf_size: Size<i32, BufferCoord> = (i32::from(width), i32::from(height)).into();
++        let offscreen = renderer.create_buffer(Fourcc::Argb8888, buf_size)?;
++
++        let damage_tracker = OutputDamageTracker::from_output(&output);
++
++        // Input event source.
++        let fd = input.event_handle().try_clone_to_owned()?;
++        event_loop
++            .insert_source(
++                Generic::new(fd, Interest::READ, CalloopMode::Level),
++                |_readiness, _metadata, state: &mut State| -> io::Result<PostAction> {
++                    let events = {
++                        let redox = state.backend.redox();
++                        let mut buf = [OrbEvent::new(); 64];
++                        match redox.input.read_events(&mut buf) {
++                            Ok(ConsumerHandleEvent::Events(events)) => events.to_vec(),
++                            Ok(ConsumerHandleEvent::Handoff) => Vec::new(),
++                            Err(_) => Vec::new(),
++                        }
++                    };
++
++                    for ev in events {
++                        let input_events = {
++                            let redox = state.backend.redox();
++                            redox.convert_event(ev)
++                        };
++                        for input_event in input_events {
++                            state.process_input_event(input_event);
++                        }
++                    }
++
++                    Ok(PostAction::Continue)
++                },
++            )
++            .map_err(|err| err.error)?;
++
++        Ok(Self {
++            config,
++            output,
++            renderer,
++            offscreen,
++            damage_tracker,
++            ipc_outputs,
++            drm,
++            _connector: connector_handle,
++            _crtc: crtc_handle,
++            fb,
++            buffer,
++            input,
++            button_state: 0,
++            key_count: 0,
++            loop_handle: event_loop,
++        })
++    }
++
++    fn convert_event(&mut self, ev: OrbEvent) -> Vec<InputEvent<RedoxInputBackend>> {
++        let time = get_monotonic_time().as_micros() as u64;
++        match ev.code {
++            orbclient::EVENT_KEY => {
++                let scancode = (ev.b & 0xff) as u32;
++                let pressed = (ev.b >> 8) & 1 == 1;
++                if pressed {
++                    self.key_count = self.key_count.saturating_add(1);
++                } else {
++                    self.key_count = self.key_count.saturating_sub(1);
++                }
++                vec![InputEvent::Keyboard {
++                    event: RedoxKeyEvent {
++                        time,
++                        key: scancode,
++                        pressed,
++                        count: self.key_count,
++                    },
++                }]
++            }
++            orbclient::EVENT_MOUSE => vec![InputEvent::PointerMotionAbsolute {
++                event: RedoxMotionAbsoluteEvent {
++                    time,
++                    x: ev.a as f64,
++                    y: ev.b as f64,
++                },
++            }],
++            orbclient::EVENT_MOUSE_RELATIVE => vec![InputEvent::PointerMotion {
++                event: RedoxMotionEvent {
++                    time,
++                    dx: ev.a as f64,
++                    dy: ev.b as f64,
++                },
++            }],
++            orbclient::EVENT_BUTTON => {
++                let buttons = ev.a as u8;
++                let mut events = Vec::new();
++                // orbclient button bits: 0 = left, 1 = middle, 2 = right.
++                const BUTTONS: [(u8, u32); 3] = [
++                    (0b001, 0x110), // BTN_LEFT
++                    (0b010, 0x112), // BTN_MIDDLE
++                    (0b100, 0x111), // BTN_RIGHT
++                ];
++                for (bit, code) in BUTTONS {
++                    let now = buttons & bit != 0;
++                    let was = self.button_state & bit != 0;
++                    if now != was {
++                        events.push(InputEvent::PointerButton {
++                            event: RedoxButtonEvent {
++                                time,
++                                button_code: code,
++                                pressed: now,
++                            },
++                        });
++                    }
++                }
++                self.button_state = buttons;
++                events
++            }
++            orbclient::EVENT_SCROLL => vec![InputEvent::PointerAxis {
++                event: RedoxAxisEvent {
++                    time,
++                    dx: ev.a as f64,
++                    dy: ev.b as f64,
++                },
++            }],
++            _ => Vec::new(),
++        }
++    }
++
++    pub fn init(&mut self, niri: &mut Niri) {
++        if let Err(err) = self.renderer.bind_wl_display(&niri.display_handle) {
++            warn!("error binding renderer wl_display: {err}");
++        }
++
++        resources::init(&mut self.renderer);
++        shaders::init(&mut self.renderer);
++
++        let config = self.config.borrow();
++        if let Some(src) = config.animations.window_resize.custom_shader.as_deref() {
++            shaders::set_custom_resize_program(&mut self.renderer, Some(src));
++        }
++        if let Some(src) = config.animations.window_close.custom_shader.as_deref() {
++            shaders::set_custom_close_program(&mut self.renderer, Some(src));
++        }
++        if let Some(src) = config.animations.window_open.custom_shader.as_deref() {
++            shaders::set_custom_open_program(&mut self.renderer, Some(src));
++        }
++        drop(config);
++
++        niri.update_shaders();
++
++        niri.add_output(self.output.clone(), None, false);
++
++        // Warp the pointer to the center of the output so the cursor is visible right away,
++        // before the mouse is moved (inputd only reports motion once the mouse moves).
++        // move_cursor_to_output lives on State, so do the warp once the event loop with
++        // State is running.
++        let output = self.output.clone();
++        self.loop_handle.insert_idle(move |state| {
++            state.niri.pointer_visibility = crate::niri::PointerVisibility::Visible;
++            state.move_cursor_to_output(&output);
++        });
++    }
++
++    pub fn seat_name(&self) -> String {
++        "redox".to_owned()
++    }
++
++    pub fn with_primary_renderer<T>(
++        &mut self,
++        f: impl FnOnce(&mut GlesRenderer) -> T,
++    ) -> Option<T> {
++        Some(f(&mut self.renderer))
++    }
++
++    pub fn render(&mut self, niri: &mut Niri, output: &Output) -> RenderResult {
++        let _span = tracy_client::span!("Redox::render");
++
++        // Render the elements into the offscreen texture.
++        let mut elements = niri.render::<GlesRenderer>(
++            &mut self.renderer,
++            output,
++            true,
++            RenderTarget::Output,
++        );
++
++        // Visualize the damage, if enabled.
++        if niri.debug_draw_damage {
++            let output_state = niri.output_state.get_mut(output).unwrap();
++            draw_damage(&mut output_state.debug_damage_tracker, &mut elements);
++        }
++
++        let res = {
++            let mut framebuffer = self.renderer.bind(&mut self.offscreen).unwrap();
++            // FIXME: buffer age is not tracked for the offscreen texture.
++            let age = 0;
++            // Niri draws the configured background as an element. Keep the fallback clear
++            // color opaque as well, so an uninitialized alpha channel cannot affect scanout.
++            self.damage_tracker
++                .render_output(&mut self.renderer, &mut framebuffer, age, &elements, [0., 0., 0., 1.])
++                .unwrap()
++        };
++
++        niri.update_primary_scanout_output(output, &res.states);
++
++        let has_damage = res.damage.is_some();
++
++        if self
++            .config
++            .borrow()
++            .debug
++            .wait_for_frame_completion_before_queueing
++        {
++            let _span = tracy_client::span!("wait for completion");
++            if let Err(err) = res.sync.wait() {
++                warn!("error waiting for frame completion: {err:?}");
++            }
++        }
++
++        // Read the rendered frame back and copy it into the dumb buffer that the CRTC
++        // scans out. The GL framebuffer was rendered with a flipped projection, so the
++        // readback rows are already in top-down order.
++        let size = self.offscreen.size();
++        let region = Rectangle::from_loc_and_size((0, 0), size);
++        let mapping = self
++            .renderer
++            .copy_texture(&self.offscreen, region, Fourcc::Argb8888)
++            .unwrap();
++        let data = self.renderer.map_texture(&mapping).unwrap();
++
++        let pitch = self.buffer.buffer().pitch() as usize;
++        let width = size.w as usize;
++        let height = size.h as usize;
++        let dst = self.buffer.shadow_buf();
++        for row in 0..height {
++            let src = &data[row * width * 4..(row + 1) * width * 4];
++            dst[row * pitch..row * pitch + width * 4].copy_from_slice(src);
++        }
++        self.buffer.sync_rect(0, 0, size.w as u32, size.h as u32);
++
++        // sync_rect only copies the CPU shadow into the dumb buffer. The driver still needs
++        // a dirty notification to transfer/flush that buffer (virtio-gpud) or copy it to the
++        // hardware framebuffer (vesad), otherwise the screen keeps its initial black/white data.
++        let damage = ClipRect::new(0, 0, width as u16, height as u16);
++        self.drm.dirty_framebuffer(self.fb, &[damage]).unwrap();
++
++        let mut presentation_feedbacks = niri.take_presentation_feedbacks(output, &res.states);
++        presentation_feedbacks.presented::<_, smithay::utils::Monotonic>(
++            get_monotonic_time(),
++            Refresh::Unknown,
++            0,
++            wp_presentation_feedback::Kind::empty(),
++        );
++
++        let rv = if has_damage {
++            RenderResult::Submitted
++        } else {
++            RenderResult::NoDamage
++        };
++
++        let output_state = niri.output_state.get_mut(output).unwrap();
++        match mem::replace(&mut output_state.redraw_state, RedrawState::Idle) {
++            RedrawState::Idle => unreachable!(),
++            RedrawState::Queued => (),
++            RedrawState::WaitingForVBlank { .. } => unreachable!(),
++            RedrawState::WaitingForEstimatedVBlank(_) => unreachable!(),
++            RedrawState::WaitingForEstimatedVBlankAndQueued(_) => unreachable!(),
++        }
++
++        output_state.frame_callback_sequence = output_state.frame_callback_sequence.wrapping_add(1);
++
++        // There is no frame callback from the display, so redraw right away when animations
++        // are still running.
++        if output_state.unfinished_animations_remain {
++            let output = output.clone();
++            self.loop_handle
++                .insert_idle(move |state| state.niri.queue_redraw(&output));
++        }
++
++        rv
++    }
++
++    pub fn toggle_debug_tint(&mut self) {
++        let renderer = &mut self.renderer;
++        renderer.set_debug_flags(renderer.debug_flags() ^ DebugFlags::TINT);
++    }
++
++    pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
++        match self.renderer.import_dmabuf(dmabuf, None) {
++            Ok(_texture) => true,
++            Err(err) => {
++                debug!("error importing dmabuf: {err:?}");
++                false
++            }
++        }
++    }
++
++    pub fn ipc_outputs(&self) -> Arc<Mutex<IpcOutputMap>> {
++        self.ipc_outputs.clone()
++    }
++}
++
++/// Input backend marker for the Redox backend.
++#[derive(Debug)]
++pub struct RedoxInputBackend;
++
++/// Virtual input device used by the backend to associate input events.
++#[derive(Debug, PartialEq, Eq, Hash)]
++pub struct RedoxDevice;
++
++impl Device for RedoxDevice {
++    fn id(&self) -> String {
++        String::from("redox-input")
++    }
++
++    fn name(&self) -> String {
++        String::from("Redox input")
++    }
++
++    fn has_capability(&self, capability: DeviceCapability) -> bool {
++        matches!(
++            capability,
++            DeviceCapability::Keyboard | DeviceCapability::Pointer
++        )
++    }
++
++    fn usb_id(&self) -> Option<(u32, u32)> {
++        None
++    }
++
++    fn syspath(&self) -> Option<PathBuf> {
++        None
++    }
++}
++
++impl InputBackend for RedoxInputBackend {
++    type Device = RedoxDevice;
++    type KeyboardKeyEvent = RedoxKeyEvent;
++    type PointerAxisEvent = RedoxAxisEvent;
++    type PointerButtonEvent = RedoxButtonEvent;
++    type PointerMotionEvent = RedoxMotionEvent;
++    type PointerMotionAbsoluteEvent = RedoxMotionAbsoluteEvent;
++    type GestureSwipeBeginEvent = UnusedEvent;
++    type GestureSwipeUpdateEvent = UnusedEvent;
++    type GestureSwipeEndEvent = UnusedEvent;
++    type GesturePinchBeginEvent = UnusedEvent;
++    type GesturePinchUpdateEvent = UnusedEvent;
++    type GesturePinchEndEvent = UnusedEvent;
++    type GestureHoldBeginEvent = UnusedEvent;
++    type GestureHoldEndEvent = UnusedEvent;
++    type TouchDownEvent = UnusedEvent;
++    type TouchUpEvent = UnusedEvent;
++    type TouchMotionEvent = UnusedEvent;
++    type TouchCancelEvent = UnusedEvent;
++    type TouchFrameEvent = UnusedEvent;
++    type TabletToolAxisEvent = UnusedEvent;
++    type TabletToolProximityEvent = UnusedEvent;
++    type TabletToolTipEvent = UnusedEvent;
++    type TabletToolButtonEvent = UnusedEvent;
++    type SwitchToggleEvent = UnusedEvent;
++    type SpecialEvent = ();
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct RedoxKeyEvent {
++    time: u64,
++    key: u32,
++    pressed: bool,
++    count: u32,
++}
++
++impl Event<RedoxInputBackend> for RedoxKeyEvent {
++    fn time(&self) -> u64 {
++        self.time
++    }
++
++    fn device(&self) -> RedoxDevice {
++        RedoxDevice
++    }
++}
++
++impl KeyboardKeyEvent<RedoxInputBackend> for RedoxKeyEvent {
++    fn key_code(&self) -> Keycode {
++        // Redox scancodes are evdev keycodes; smithay expects evdev + 8 (xkb keycode).
++        (self.key + 8).into()
++    }
++
++    fn state(&self) -> KeyState {
++        if self.pressed {
++            KeyState::Pressed
++        } else {
++            KeyState::Released
++        }
++    }
++
++    fn count(&self) -> u32 {
++        self.count
++    }
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct RedoxMotionEvent {
++    time: u64,
++    dx: f64,
++    dy: f64,
++}
++
++impl Event<RedoxInputBackend> for RedoxMotionEvent {
++    fn time(&self) -> u64 {
++        self.time
++    }
++
++    fn device(&self) -> RedoxDevice {
++        RedoxDevice
++    }
++}
++
++impl PointerMotionEvent<RedoxInputBackend> for RedoxMotionEvent {
++    fn delta_x(&self) -> f64 {
++        self.dx
++    }
++
++    fn delta_y(&self) -> f64 {
++        self.dy
++    }
++
++    fn delta_x_unaccel(&self) -> f64 {
++        self.dx
++    }
++
++    fn delta_y_unaccel(&self) -> f64 {
++        self.dy
++    }
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct RedoxMotionAbsoluteEvent {
++    time: u64,
++    x: f64,
++    y: f64,
++}
++
++impl Event<RedoxInputBackend> for RedoxMotionAbsoluteEvent {
++    fn time(&self) -> u64 {
++        self.time
++    }
++
++    fn device(&self) -> RedoxDevice {
++        RedoxDevice
++    }
++}
++
++impl AbsolutePositionEvent<RedoxInputBackend> for RedoxMotionAbsoluteEvent {
++    fn x(&self) -> f64 {
++        self.x
++    }
++
++    fn y(&self) -> f64 {
++        self.y
++    }
++
++    fn x_transformed(&self, width: i32) -> f64 {
++        // inputd reports absolute pointer positions in the 0..=65535 range (vmmouse/USB
++        // tablet), so scale them to the output size, like Orbital does:
++        // x * screen_width / 65536. Otherwise the pointer would land far outside the
++        // screen and the cursor would be invisible.
++        self.x * f64::from(width) / 65536.0
++    }
++
++    fn y_transformed(&self, height: i32) -> f64 {
++        self.y * f64::from(height) / 65536.0
++    }
++}
++
++impl PointerMotionAbsoluteEvent<RedoxInputBackend> for RedoxMotionAbsoluteEvent {}
++
++#[derive(Debug, Clone, Copy)]
++pub struct RedoxButtonEvent {
++    time: u64,
++    button_code: u32,
++    pressed: bool,
++}
++
++impl Event<RedoxInputBackend> for RedoxButtonEvent {
++    fn time(&self) -> u64 {
++        self.time
++    }
++
++    fn device(&self) -> RedoxDevice {
++        RedoxDevice
++    }
++}
++
++impl PointerButtonEvent<RedoxInputBackend> for RedoxButtonEvent {
++    fn button_code(&self) -> u32 {
++        self.button_code
++    }
++
++    fn state(&self) -> ButtonState {
++        if self.pressed {
++            ButtonState::Pressed
++        } else {
++            ButtonState::Released
++        }
++    }
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct RedoxAxisEvent {
++    time: u64,
++    dx: f64,
++    dy: f64,
++}
++
++impl Event<RedoxInputBackend> for RedoxAxisEvent {
++    fn time(&self) -> u64 {
++        self.time
++    }
++
++    fn device(&self) -> RedoxDevice {
++        RedoxDevice
++    }
++}
++
++impl PointerAxisEvent<RedoxInputBackend> for RedoxAxisEvent {
++    fn amount(&self, axis: Axis) -> Option<f64> {
++        match axis {
++            Axis::Horizontal => Some(-self.dx * 15.),
++            Axis::Vertical => Some(-self.dy * 15.),
++        }
++    }
++
++    fn amount_v120(&self, axis: Axis) -> Option<f64> {
++        match axis {
++            Axis::Horizontal => Some(-self.dx * 120.),
++            Axis::Vertical => Some(-self.dy * 120.),
++        }
++    }
++
++    fn source(&self) -> AxisSource {
++        AxisSource::Wheel
++    }
++
++    fn relative_direction(&self, _axis: Axis) -> AxisRelativeDirection {
++        AxisRelativeDirection::Identical
++    }
++}
+diff --git i/src/backend/winit.rs w/src/backend/winit.rs
+index 667b920..baaae2e 100644
+--- i/src/backend/winit.rs
++++ w/src/backend/winit.rs
+@@ -14,7 +14,7 @@ use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
+ use smithay::reexports::calloop::LoopHandle;
+ use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
+ use smithay::reexports::winit::dpi::LogicalSize;
+-use smithay::reexports::winit::window::Window;
++use smithay::reexports::winit::window::{Fullscreen, Window};
+ use smithay::wayland::presentation::Refresh;
+ 
+ use super::{IpcOutputMap, OutputId, RenderResult};
+@@ -36,10 +36,17 @@ impl Winit {
+         config: Rc<RefCell<Config>>,
+         event_loop: LoopHandle<State>,
+     ) -> Result<Self, winit::Error> {
+-        let builder = Window::default_attributes()
++        let mut builder = Window::default_attributes()
+             .with_inner_size(LogicalSize::new(1280.0, 800.0))
+             // .with_resizable(false)
+             .with_title("niri");
++        // On Redox, fill the whole display. Orbital is only a hidden display/EGL
++        // transport here; niri is the desktop.
++        #[cfg(target_os = "redox")]
++        {
++            builder = builder.with_fullscreen(Some(Fullscreen::Borderless(None)));
++        }
++
+         let (backend, winit) = winit::init_from_attributes(builder)?;
+ 
+         let output = Output::new(
+@@ -48,6 +55,7 @@ impl Winit {
+                 size: (0, 0).into(),
+                 subpixel: Subpixel::Unknown,
+                 make: "Smithay".into(),
++                serial_number: String::new(),
+                 model: "Winit".into(),
+             },
+         );
+diff --git i/src/handlers/compositor.rs w/src/handlers/compositor.rs
+index 1547a34..778e1c7 100644
+--- i/src/handlers/compositor.rs
++++ w/src/handlers/compositor.rs
+@@ -286,7 +286,7 @@ impl CompositorHandler for State {
+                         .unwrap()
+                         .lock()
+                         .unwrap();
+-                    (role.configure_serial, buffer_delta)
++                    (role.pending_configures().last().map(|c| c.serial), buffer_delta)
+                 });
+                 if serial.is_none() {
+                     error!("commit on a mapped surface without a configured serial");
+diff --git i/src/handlers/mod.rs w/src/handlers/mod.rs
+index 5955bce..2c49437 100644
+--- i/src/handlers/mod.rs
++++ w/src/handlers/mod.rs
+@@ -10,6 +10,7 @@ use std::thread;
+ use std::time::Duration;
+ 
+ use smithay::backend::allocator::dmabuf::Dmabuf;
++#[cfg(feature = "tty-backend")]
+ use smithay::backend::drm::DrmNode;
+ use smithay::backend::input::{InputEvent, TabletToolDescriptor};
+ use smithay::desktop::{PopupKind, PopupManager};
+@@ -28,6 +29,7 @@ use smithay::reexports::wayland_server::Resource;
+ use smithay::utils::{Logical, Point, Rectangle};
+ use smithay::wayland::compositor::{get_parent, with_states};
+ use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
++#[cfg(feature = "tty-backend")]
+ use smithay::wayland::drm_lease::{
+     DrmLease, DrmLeaseBuilder, DrmLeaseHandler, DrmLeaseRequest, DrmLeaseState, LeaseRejected,
+ };
+@@ -44,8 +46,7 @@ use smithay::wayland::security_context::{
+     SecurityContext, SecurityContextHandler, SecurityContextListenerSource,
+ };
+ use smithay::wayland::selection::data_device::{
+-    set_data_device_focus, ClientDndGrabHandler, DataDeviceHandler, DataDeviceState,
+-    ServerDndGrabHandler,
++    set_data_device_focus, DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler,
+ };
+ use smithay::wayland::selection::ext_data_control::{
+     DataControlHandler as ExtDataControlHandler, DataControlState as ExtDataControlState,
+@@ -66,7 +67,7 @@ use smithay::wayland::xdg_activation::{
+ };
+ use smithay::{
+     delegate_cursor_shape, delegate_data_control, delegate_data_device, delegate_dmabuf,
+-    delegate_drm_lease, delegate_ext_data_control, delegate_fractional_scale,
++    delegate_ext_data_control, delegate_fractional_scale,
+     delegate_idle_inhibit, delegate_idle_notify, delegate_input_method_manager,
+     delegate_keyboard_shortcuts_inhibit, delegate_output, delegate_pointer_constraints,
+     delegate_pointer_gestures, delegate_presentation, delegate_primary_selection,
+@@ -129,16 +130,21 @@ impl SeatHandler for State {
+     }
+ 
+     fn led_state_changed(&mut self, _seat: &Seat<Self>, led_state: keyboard::LedState) {
+-        let keyboards = self
+-            .niri
+-            .devices
+-            .iter()
+-            .filter(|device| device.has_capability(input::DeviceCapability::Keyboard))
+-            .cloned();
++        #[cfg(feature = "tty-backend")]
++        {
++            let keyboards = self
++                .niri
++                .devices
++                .iter()
++                .filter(|device| device.has_capability(input::DeviceCapability::Keyboard))
++                .cloned();
+ 
+-        for mut keyboard in keyboards {
+-            keyboard.led_update(led_state.into());
++            for mut keyboard in keyboards {
++                keyboard.led_update(led_state.into());
++            }
+         }
++        #[cfg(not(feature = "tty-backend"))]
++        let _ = led_state;
+     }
+ }
+ delegate_seat!(State);
+@@ -285,6 +291,28 @@ delegate_input_method_manager!(State);
+ delegate_keyboard_shortcuts_inhibit!(State);
+ delegate_virtual_keyboard_manager!(State);
+ 
++// The Redox smithay fork's VirtualKeyboardHandler requires these methods; virtual
++// keyboard input is not supported on the winit backend, so the handlers are no-ops.
++impl smithay::wayland::virtual_keyboard::VirtualKeyboardHandler for State {
++    fn on_keyboard_event(
++        &mut self,
++        _keycode: smithay::backend::input::Keycode,
++        _state: smithay::backend::input::KeyState,
++        _time: u32,
++        _keyboard: smithay::input::keyboard::KeyboardHandle<Self>,
++    ) {
++    }
++
++    fn on_keyboard_modifiers(
++        &mut self,
++        _depressed_mods: smithay::input::keyboard::xkb::ModMask,
++        _latched_mods: smithay::input::keyboard::xkb::ModMask,
++        _locked_mods: smithay::input::keyboard::xkb::ModMask,
++        _keyboard: smithay::input::keyboard::KeyboardHandle<Self>,
++    ) {
++    }
++}
++
+ impl SelectionHandler for State {
+     type SelectionUserData = Arc<[u8]>;
+ 
+@@ -312,103 +340,35 @@ impl SelectionHandler for State {
+ }
+ 
+ impl DataDeviceHandler for State {
+-    fn data_device_state(&self) -> &DataDeviceState {
+-        &self.niri.data_device_state
++    fn data_device_state(&mut self) -> &mut DataDeviceState {
++        &mut self.niri.data_device_state
+     }
+ }
+ 
+-impl ClientDndGrabHandler for State {
+-    fn started(
+-        &mut self,
+-        _source: Option<WlDataSource>,
+-        icon: Option<WlSurface>,
+-        _seat: Seat<Self>,
+-    ) {
+-        let offset = if let CursorImageStatus::Surface(ref surface) =
+-            self.niri.cursor_manager.cursor_image()
+-        {
+-            with_states(surface, |states| {
+-                let hotspot = states
+-                    .data_map
+-                    .get::<CursorImageSurfaceData>()
+-                    .unwrap()
+-                    .lock()
+-                    .unwrap()
+-                    .hotspot;
+-                Point::from((-hotspot.x, -hotspot.y))
+-            })
+-        } else {
+-            (0, 0).into()
+-        };
+-        self.niri.dnd_icon = icon.map(|surface| DndIcon { surface, offset });
+-        // FIXME: more granular
+-        self.niri.queue_redraw_all();
+-    }
+-
+-    fn dropped(&mut self, target: Option<WlSurface>, validated: bool, _seat: Seat<Self>) {
+-        trace!("client dropped, target: {target:?}, validated: {validated}");
+-
+-        // End DnD before activating a specific window below so that it takes precedence.
+-        self.niri.layout.dnd_end();
+-
+-        // Activate the target output, since that's how Firefox drag-tab-into-new-window works for
+-        // example. On successful drop, additionally activate the target window.
+-        let mut activate_output = true;
+-        if let Some(target) = validated.then_some(target).flatten() {
+-            let root = self.niri.find_root_shell_surface(&target);
+-            if let Some((mapped, _)) = self.niri.layout.find_window_and_output(&root) {
+-                let window = mapped.window.clone();
+-                self.niri.layout.activate_window(&window);
+-                self.niri.layer_shell_on_demand_focus = None;
+-                activate_output = false;
+-            }
+-        }
+-
+-        if activate_output {
+-            // Find the output from cursor coordinates.
+-            //
+-            // FIXME: uhhh, we can't actually properly tell if the DnD comes from pointer or touch,
+-            // and if it comes from touch, then what the coordinates are. Need to pass more
+-            // parameters from Smithay I guess.
+-            //
+-            // Assume that hidden pointer means touch DnD.
+-            if self.niri.pointer_visibility.is_visible() {
+-                // We can't even get the current pointer location because it's locked (we're deep
+-                // in the grab call stack here). So use the last known one.
+-                if let Some(output) = &self.niri.pointer_contents.output {
+-                    self.niri.layout.focus_output(output);
+-                }
+-            }
+-        }
+-
+-        self.niri.dnd_icon = None;
+-        // FIXME: more granular
+-        self.niri.queue_redraw_all();
+-    }
++impl WaylandDndGrabHandler for State {
+ }
+ 
+-impl ServerDndGrabHandler for State {}
+ 
+ delegate_data_device!(State);
+ 
+ impl PrimarySelectionHandler for State {
+-    fn primary_selection_state(&self) -> &PrimarySelectionState {
+-        &self.niri.primary_selection_state
++    fn primary_selection_state(&mut self) -> &mut PrimarySelectionState {
++        &mut self.niri.primary_selection_state
+     }
+ }
+ delegate_primary_selection!(State);
+ 
+ impl WlrDataControlHandler for State {
+-    fn data_control_state(&self) -> &WlrDataControlState {
+-        &self.niri.wlr_data_control_state
++    fn data_control_state(&mut self) -> &mut WlrDataControlState {
++        &mut self.niri.wlr_data_control_state
+     }
+ }
+ 
+ delegate_data_control!(State);
+ 
+ impl ExtDataControlHandler for State {
+-    fn data_control_state(&self) -> &ExtDataControlState {
+-        &self.niri.ext_data_control_state
++    fn data_control_state(&mut self) -> &mut ExtDataControlState {
++        &mut self.niri.ext_data_control_state
+     }
+ }
+ 
+@@ -544,7 +504,7 @@ impl ForeignToplevelHandler for State {
+         if let Some((mapped, current_output)) = self.niri.layout.find_window_and_output(&wl_surface)
+         {
+             let has_fullscreen_cap = with_toplevel_role(mapped.toplevel(), |role| {
+-                role.current
++                role.current_server_state()
+                     .capabilities
+                     .contains(xdg_toplevel::WmCapabilities::Fullscreen)
+             });
+@@ -667,6 +627,7 @@ impl VirtualPointerHandler for State {
+ }
+ delegate_virtual_pointer!(State);
+ 
++#[cfg(feature = "tty-backend")]
+ impl DrmLeaseHandler for State {
+     fn drm_lease_state(&mut self, node: DrmNode) -> &mut DrmLeaseState {
+         self.backend
+@@ -712,6 +673,7 @@ impl DrmLeaseHandler for State {
+             .remove_lease(lease_id);
+     }
+ }
++#[cfg(feature = "tty-backend")]
+ delegate_drm_lease!(State);
+ 
+ delegate_viewporter!(State);
+@@ -722,6 +684,7 @@ impl GammaControlHandler for State {
+     }
+ 
+     fn get_gamma_size(&mut self, output: &Output) -> Option<u32> {
++        #[cfg(feature = "tty-backend")]
+         match self.backend.tty().get_gamma_size(output) {
+             Ok(0) => None, // Setting gamma is not supported.
+             Ok(size) => Some(size),
+@@ -733,9 +696,15 @@ impl GammaControlHandler for State {
+                 None
+             }
+         }
++        #[cfg(not(feature = "tty-backend"))]
++        {
++            let _ = output;
++            None // Gamma control is only supported on the TTY backend.
++        }
+     }
+ 
+     fn set_gamma(&mut self, output: &Output, ramp: Option<Vec<u16>>) -> Option<()> {
++        #[cfg(feature = "tty-backend")]
+         match self.backend.tty().set_gamma(output, ramp) {
+             Ok(()) => Some(()),
+             Err(err) => {
+@@ -743,6 +712,11 @@ impl GammaControlHandler for State {
+                 None
+             }
+         }
++        #[cfg(not(feature = "tty-backend"))]
++        {
++            let _ = (output, ramp);
++            None
++        }
+     }
+ }
+ delegate_gamma_control!(State);
+diff --git i/src/handlers/xdg_shell.rs w/src/handlers/xdg_shell.rs
+index a9eceb6..257ddec 100644
+--- i/src/handlers/xdg_shell.rs
++++ w/src/handlers/xdg_shell.rs
+@@ -24,7 +24,7 @@ use smithay::wayland::compositor::{
+ };
+ use smithay::wayland::dmabuf::get_dmabuf;
+ use smithay::wayland::input_method::InputMethodSeat;
+-use smithay::wayland::selection::data_device::DnDGrab;
++// DnDGrab not in redox fork
+ use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
+ use smithay::wayland::shell::wlr_layer::{self, Layer};
+ use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
+@@ -86,7 +86,7 @@ impl XdgShellHandler for State {
+                     if focus.id().same_client_as(&wl_surface.id()) {
+                         // Deny move requests from DnD grabs to work around
+                         // https://gitlab.gnome.org/GNOME/gtk/-/issues/7113
+-                        let is_dnd_grab = grab.as_any().is::<DnDGrab<Self>>();
++                        let is_dnd_grab = false;
+ 
+                         if !is_dnd_grab {
+                             grab_start_data =
+@@ -106,7 +106,7 @@ impl XdgShellHandler for State {
+                         if focus.id().same_client_as(&wl_surface.id()) {
+                             // Deny move requests from DnD grabs to work around
+                             // https://gitlab.gnome.org/GNOME/gtk/-/issues/7113
+-                            let is_dnd_grab = grab.as_any().is::<DnDGrab<Self>>();
++                            let is_dnd_grab = false;
+ 
+                             if !is_dnd_grab {
+                                 grab_start_data =
+@@ -1255,7 +1255,7 @@ pub fn add_mapped_toplevel_pre_commit_hook(toplevel: &ToplevelSurface) -> HookId
+                 .lock()
+                 .unwrap();
+ 
+-            (got_unmapped, dmabuf, role.configure_serial)
++            (got_unmapped, dmabuf, role.pending_configures().last().map(|c| c.serial))
+         });
+ 
+         let mut transaction_for_dmabuf = None;
+diff --git i/src/input/mod.rs w/src/input/mod.rs
+index 76f575b..019bc72 100644
+--- i/src/input/mod.rs
++++ w/src/input/mod.rs
+@@ -5,6 +5,8 @@ use std::collections::HashSet;
+ use std::time::Duration;
+ 
+ use calloop::timer::{TimeoutAction, Timer};
++#[cfg(feature = "tty-backend")]
++#[cfg(feature = "tty-backend")]
+ use input::event::gesture::GestureEventCoordinates as _;
+ use niri_config::{Action, Bind, Binds, Key, ModKey, Modifiers, SwitchBinds, Trigger};
+ use niri_ipc::LayoutSwitchTarget;
+@@ -16,6 +18,7 @@ use smithay::backend::input::{
+     TabletToolButtonEvent, TabletToolEvent, TabletToolProximityEvent, TabletToolTipEvent,
+     TabletToolTipState, TouchEvent,
+ };
++#[cfg(feature = "tty-backend")]
+ use smithay::backend::libinput::LibinputInputBackend;
+ use smithay::input::keyboard::{keysyms, FilterResult, Keysym, Layout, ModifiersState};
+ use smithay::input::pointer::{
+@@ -32,11 +35,23 @@ use smithay::output::Output;
+ use smithay::utils::{Logical, Point, Rectangle, Size, Transform, SERIAL_COUNTER};
+ use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor;
+ use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
+-use smithay::wayland::selection::data_device::DnDGrab;
++// DnDGrab not in redox fork
+ use smithay::wayland::tablet_manager::{TabletDescriptor, TabletSeatTrait};
+ use touch_move_grab::TouchMoveGrab;
+ use touch_overview_grab::TouchOverviewGrab;
+ 
++/// Returns the output a device is associated with, if any.
++///
++/// On the winit backend all devices except virtual pointers map to no specific
++/// output (there is only a single output anyway).
++fn device_output(device: &dyn std::any::Any, _state: &State) -> Option<Output> {
++    use crate::protocols::virtual_pointer::VirtualPointer;
++    if let Some(dev) = device.downcast_ref::<VirtualPointer>() {
++        return dev.output().cloned();
++    }
++    None
++}
++
+ use self::move_grab::MoveGrab;
+ use self::resize_grab::ResizeGrab;
+ use self::spatial_movement_grab::SpatialMovementGrab;
+@@ -47,6 +62,7 @@ use crate::ui::screenshot_ui::ScreenshotUi;
+ use crate::utils::spawning::spawn;
+ use crate::utils::{center, get_monotonic_time, ResizeEdge};
+ 
++#[cfg(feature = "tty-backend")]
+ pub mod backend_ext;
+ pub mod move_grab;
+ pub mod pick_color_grab;
+@@ -60,7 +76,7 @@ pub mod touch_move_grab;
+ pub mod touch_overview_grab;
+ pub mod touch_resize_grab;
+ 
+-use backend_ext::{NiriInputBackend as InputBackend, NiriInputDevice as _};
++use smithay::backend::input::InputBackend;
+ 
+ pub const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(400);
+ 
+@@ -166,6 +182,7 @@ impl State {
+         }
+     }
+ 
++    #[cfg(feature = "tty-backend")]
+     pub fn process_libinput_event(&mut self, event: &mut InputEvent<LibinputInputBackend>) {
+         let _span = tracy_client::span!("process_libinput_event");
+ 
+@@ -236,6 +253,7 @@ impl State {
+                 tablet_seat.clear_tools();
+             }
+         }
++        #[cfg(feature = "tty-backend")]
+         if device.has_capability(DeviceCapability::Touch) && self.niri.touch.is_empty() {
+             self.niri.seat.remove_touch();
+         }
+@@ -265,7 +283,7 @@ impl State {
+     where
+         I::Device: 'static,
+     {
+-        let device_output = event.device().output(self);
++        let device_output = device_output(&event.device(), self);
+         let device_output = device_output.as_ref();
+         let (target_geo, keep_ratio, px, transform) =
+             if let Some(output) = device_output.or_else(|| self.niri.output_for_tablet()) {
+@@ -296,21 +314,24 @@ impl State {
+             pos.x /= target_geo.size.w as f64;
+             pos.y /= target_geo.size.h as f64;
+ 
+-            let device = event.device();
+-            if let Some(device) = (&device as &dyn Any).downcast_ref::<input::Device>() {
+-                if let Some(data) = self.niri.tablets.get(device) {
+-                    // This code does the same thing as mutter with "keep aspect ratio" enabled.
+-                    let size = transform.invert().transform_size(target_geo.size);
+-                    let output_aspect_ratio = size.w as f64 / size.h as f64;
+-                    let ratio = data.aspect_ratio / output_aspect_ratio;
++            #[cfg(feature = "tty-backend")]
++            {
++                let device = event.device();
++                if let Some(device) = (&device as &dyn Any).downcast_ref::<input::Device>() {
++                    if let Some(data) = self.niri.tablets.get(device) {
++                        // This code does the same thing as mutter with "keep aspect ratio" enabled.
++                        let size = transform.invert().transform_size(target_geo.size);
++                        let output_aspect_ratio = size.w as f64 / size.h as f64;
++                        let ratio = data.aspect_ratio / output_aspect_ratio;
+ 
+-                    if ratio > 1. {
+-                        pos.x *= ratio;
+-                    } else {
+-                        pos.y /= ratio;
++                        if ratio > 1. {
++                            pos.x *= ratio;
++                        } else {
++                            pos.y /= ratio;
++                        }
+                     }
+                 }
+-            };
++            }
+ 
+             pos.x *= target_geo.size.w as f64;
+             pos.y *= target_geo.size.h as f64;
+@@ -2308,7 +2329,7 @@ impl State {
+         // Inform the layout of an ongoing DnD operation.
+         let mut is_dnd_grab = false;
+         pointer.with_grab(|_, grab| {
+-            is_dnd_grab = grab.as_any().downcast_ref::<DnDGrab<Self>>().is_some();
++            is_dnd_grab = false;
+         });
+         if is_dnd_grab {
+             if let Some((output, pos_within_output)) = self.niri.output_under(new_pos) {
+@@ -2325,7 +2346,9 @@ impl State {
+     fn on_pointer_motion_absolute<I: InputBackend>(
+         &mut self,
+         event: I::PointerMotionAbsoluteEvent,
+-    ) {
++    ) where
++        I::Device: 'static,
++    {
+         let was_inside_hot_corner = self.niri.pointer_inside_hot_corner;
+         // Any of the early returns here mean that the pointer is not inside the hot corner.
+         self.niri.pointer_inside_hot_corner = false;
+@@ -2402,7 +2425,7 @@ impl State {
+         // Inform the layout of an ongoing DnD operation.
+         let mut is_dnd_grab = false;
+         pointer.with_grab(|_, grab| {
+-            is_dnd_grab = grab.as_any().downcast_ref::<DnDGrab<Self>>().is_some();
++            is_dnd_grab = false;
+         });
+         if is_dnd_grab {
+             if let Some((output, pos_within_output)) = self.niri.output_under(pos) {
+@@ -3380,6 +3403,7 @@ impl State {
+         let mut delta_x = event.delta_x();
+         let mut delta_y = event.delta_y();
+ 
++        #[cfg(feature = "tty-backend")]
+         if let Some(libinput_event) =
+             (&event as &dyn Any).downcast_ref::<input::event::gesture::GestureSwipeUpdateEvent>()
+         {
+@@ -3389,11 +3413,14 @@ impl State {
+ 
+         let uninverted_delta_y = delta_y;
+ 
+-        let device = event.device();
+-        if let Some(device) = (&device as &dyn Any).downcast_ref::<input::Device>() {
+-            if device.config_scroll_natural_scroll_enabled() {
+-                delta_x = -delta_x;
+-                delta_y = -delta_y;
++        #[cfg(feature = "tty-backend")]
++        {
++            let device = event.device();
++            if let Some(device) = (&device as &dyn Any).downcast_ref::<input::Device>() {
++                if device.config_scroll_natural_scroll_enabled() {
++                    delta_x = -delta_x;
++                    delta_y = -delta_y;
++                }
+             }
+         }
+ 
+@@ -3630,8 +3657,11 @@ impl State {
+         &self,
+         evt: &impl AbsolutePositionEvent<I>,
+         fallback_output: Option<&Output>,
+-    ) -> Option<Point<f64, Logical>> {
+-        let output = evt.device().output(self);
++    ) -> Option<Point<f64, Logical>>
++    where
++        I::Device: 'static,
++    {
++        let output = device_output(&evt.device(), self);
+         let output = output.as_ref().or(fallback_output)?;
+         let output_geo = self.niri.global_space.output_geometry(output).unwrap();
+         let transform = output.current_transform();
+@@ -3648,11 +3678,17 @@ impl State {
+     fn compute_touch_location<I: InputBackend>(
+         &self,
+         evt: &impl AbsolutePositionEvent<I>,
+-    ) -> Option<Point<f64, Logical>> {
++    ) -> Option<Point<f64, Logical>>
++    where
++        I::Device: 'static,
++    {
+         self.compute_absolute_location(evt, self.niri.output_for_touch())
+     }
+ 
+-    fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent) {
++    fn on_touch_down<I: InputBackend>(&mut self, evt: I::TouchDownEvent)
++    where
++        I::Device: 'static,
++    {
+         let Some(handle) = self.niri.seat.get_touch() else {
+             return;
+         };
+@@ -3800,7 +3836,10 @@ impl State {
+             },
+         )
+     }
+-    fn on_touch_motion<I: InputBackend>(&mut self, evt: I::TouchMotionEvent) {
++    fn on_touch_motion<I: InputBackend>(&mut self, evt: I::TouchMotionEvent)
++    where
++        I::Device: 'static,
++    {
+         let Some(handle) = self.niri.seat.get_touch() else {
+             return;
+         };
+@@ -3839,7 +3878,7 @@ impl State {
+         // Inform the layout of an ongoing DnD operation.
+         let mut is_dnd_grab = false;
+         handle.with_grab(|_, grab| {
+-            is_dnd_grab = grab.as_any().downcast_ref::<DnDGrab<Self>>().is_some();
++            is_dnd_grab = false;
+         });
+         if is_dnd_grab {
+             if let Some((output, pos_within_output)) = self.niri.output_under(pos) {
+@@ -4062,7 +4101,9 @@ fn find_configured_switch_action(
+         (Switch::Lid, SwitchState::On) => &bindings.lid_close,
+         (Switch::TabletMode, SwitchState::Off) => &bindings.tablet_mode_off,
+         (Switch::TabletMode, SwitchState::On) => &bindings.tablet_mode_on,
+-        _ => unreachable!(),
++        // The winit backend never produces switch events, but don't panic if one
++        // ever arrives (e.g. from a virtual input device).
++        _ => return None,
+     };
+     switch_action
+         .as_ref()
+@@ -4249,6 +4290,7 @@ fn hardcoded_overview_bind(raw: Keysym, mods: ModifiersState) -> Option<Bind> {
+     })
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ pub fn apply_libinput_settings(config: &niri_config::Input, device: &mut input::Device) {
+     // According to Mutter code, this setting is specific to touchpads.
+     let is_touchpad = device.config_tap_finger_count() > 0;
+diff --git i/src/niri.rs w/src/niri.rs
+index cb4306c..9fb1a1f 100644
+--- i/src/niri.rs
++++ w/src/niri.rs
+@@ -111,8 +111,13 @@ use smithay::wayland::xdg_activation::XdgActivationState;
+ use smithay::wayland::xdg_foreign::XdgForeignState;
+ 
+ use crate::animation::Clock;
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::SurfaceDmabufFeedback;
+-use crate::backend::{Backend, Headless, RenderResult, Tty, Winit};
++use crate::backend::{Backend, Headless, RenderResult, Winit};
++#[cfg(target_os = "redox")]
++use crate::backend::Redox;
++#[cfg(feature = "tty-backend")]
++use crate::backend::Tty;
+ use crate::cursor::{CursorManager, CursorTextureCache, RenderCursor, XCursor};
+ #[cfg(feature = "dbus")]
+ use crate::dbus::gnome_shell_introspect::{self, IntrospectToNiri, NiriToIntrospect};
+@@ -126,9 +131,11 @@ use crate::input::pick_color_grab::PickColorGrab;
+ use crate::input::scroll_swipe_gesture::ScrollSwipeGesture;
+ use crate::input::scroll_tracker::ScrollTracker;
+ use crate::input::{
+-    apply_libinput_settings, mods_with_finger_scroll_binds, mods_with_mouse_binds,
++    mods_with_finger_scroll_binds, mods_with_mouse_binds,
+     mods_with_wheel_binds, TabletData,
+ };
++#[cfg(feature = "tty-backend")]
++use crate::input::apply_libinput_settings;
+ use crate::ipc::server::IpcServer;
+ use crate::layer::mapped::LayerSurfaceRenderElement;
+ use crate::layer::MappedLayer;
+@@ -248,8 +255,11 @@ pub struct Niri {
+     /// startup, libinput will immediately send a closed event.
+     pub is_lid_closed: bool,
+ 
++    #[cfg(feature = "tty-backend")]
+     pub devices: HashSet<input::Device>,
++    #[cfg(feature = "tty-backend")]
+     pub tablets: HashMap<input::Device, TabletData>,
++    #[cfg(feature = "tty-backend")]
+     pub touch: HashSet<input::Device>,
+ 
+     // Smithay state.
+@@ -641,13 +651,24 @@ impl State {
+         let mut backend = if headless {
+             let headless = Headless::new();
+             Backend::Headless(headless)
+-        } else if has_display {
++        } else if cfg!(target_os = "redox") && !has_display {
++            let redox = Redox::new(config.clone(), event_loop.clone())?;
++            Backend::Redox(redox)
++        } else if has_display || cfg!(not(feature = "tty-backend")) {
+             let winit = Winit::new(config.clone(), event_loop.clone())?;
+             Backend::Winit(winit)
+         } else {
+-            let tty = Tty::new(config.clone(), event_loop.clone())
+-                .context("error initializing the TTY backend")?;
+-            Backend::Tty(tty)
++            #[cfg(feature = "tty-backend")]
++            {
++                let tty = Tty::new(config.clone(), event_loop.clone())
++                    .context("error initializing the TTY backend")?;
++                Backend::Tty(tty)
++            }
++            #[cfg(not(feature = "tty-backend"))]
++            {
++                let winit = Winit::new(config.clone(), event_loop.clone())?;
++                Backend::Winit(winit)
++            }
+         };
+ 
+         let mut niri = Niri::new(
+@@ -1488,6 +1509,7 @@ impl State {
+             self.ipc_keyboard_layouts_changed();
+         }
+ 
++        #[cfg(feature = "tty-backend")]
+         if libinput_config_changed {
+             let config = self.niri.config.borrow();
+             for mut device in self.niri.devices.iter().cloned() {
+@@ -1642,13 +1664,16 @@ impl State {
+         // user. Since if we add a new section and some existing section also matches the
+         // output, then our new section won't do anything.
+         let temp;
+-        let match_name = if let Some(output) = self.niri.output_by_name_match(name) {
+-            output.user_data().get::<OutputName>().unwrap()
+-        } else if let Some(output_name) = self
++        #[cfg(feature = "tty-backend")]
++        let tty_match = self
+             .backend
+             .tty_checked()
+-            .and_then(|tty| tty.disconnected_connector_name_by_name_match(name))
+-        {
++            .and_then(|tty| tty.disconnected_connector_name_by_name_match(name));
++        #[cfg(not(feature = "tty-backend"))]
++        let tty_match: Option<OutputName> = None;
++        let match_name = if let Some(output) = self.niri.output_by_name_match(name) {
++            output.user_data().get::<OutputName>().unwrap()
++        } else if let Some(output_name) = tty_match {
+             temp = output_name;
+             &temp
+         } else {
+@@ -2338,7 +2363,10 @@ impl Niri {
+         let viewporter_state = ViewporterState::new::<State>(&display_handle);
+         let xdg_foreign_state = XdgForeignState::new::<State>(&display_handle);
+ 
++        #[cfg(feature = "tty-backend")]
+         let is_tty = matches!(backend, Backend::Tty(_));
++        #[cfg(not(feature = "tty-backend"))]
++        let is_tty = false;
+         let gamma_control_manager_state =
+             GammaControlManagerState::new::<State, _>(&display_handle, move |client| {
+                 is_tty && !client.get_data::<ClientState>().unwrap().restricted
+@@ -2513,8 +2541,11 @@ impl Niri {
+             monitors_active: true,
+             is_lid_closed: false,
+ 
++            #[cfg(feature = "tty-backend")]
+             devices: HashSet::new(),
++            #[cfg(feature = "tty-backend")]
+             tablets: HashMap::new(),
++            #[cfg(feature = "tty-backend")]
+             touch: HashSet::new(),
+ 
+             compositor_state,
+@@ -4611,6 +4642,7 @@ impl Niri {
+         }
+     }
+ 
++    #[cfg(feature = "tty-backend")]
+     pub fn send_dmabuf_feedbacks(
+         &self,
+         output: &Output,
+@@ -4801,6 +4833,7 @@ impl Niri {
+                 size: Size::from((0, 0)),
+                 subpixel: Subpixel::Unknown,
+                 make: String::new(),
++                serial_number: String::new(),
+                 model: String::new(),
+             },
+         );
+@@ -5585,6 +5618,13 @@ impl Niri {
+         debug!("saving screenshot to {path:?}");
+ 
+         thread::spawn(move || {
++            // Make sure the parent directory exists (e.g. ~/Pictures/Screenshots),
++            // otherwise saving the PNG would fail on a fresh system.
++            if let Some(parent) = path.parent() {
++                if let Err(err) = std::fs::create_dir_all(parent) {
++                    warn!("error creating screenshot directory {parent:?}: {err:?}");
++                }
++            }
+             let file = match std::fs::File::create(&path) {
+                 Ok(file) => file,
+                 Err(err) => {
+diff --git i/src/protocols/foreign_toplevel.rs w/src/protocols/foreign_toplevel.rs
+index 068a6b2..a30e61a 100644
+--- i/src/protocols/foreign_toplevel.rs
++++ w/src/protocols/foreign_toplevel.rs
+@@ -147,7 +147,8 @@ fn refresh_toplevel(
+     output: Option<&Output>,
+     has_focus: bool,
+ ) {
+-    let states = to_state_vec(&role.current.states, has_focus);
++    let current = role.current_server_state();
++    let states = to_state_vec(&current.states, has_focus);
+ 
+     match protocol_state.toplevels.entry(wl_surface.clone()) {
+         Entry::Occupied(entry) => {
+diff --git i/src/render_helpers/border.rs w/src/render_helpers/border.rs
+index a645212..8d68453 100644
+--- i/src/render_helpers/border.rs
++++ w/src/render_helpers/border.rs
+@@ -12,6 +12,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+ use super::renderer::NiriRenderer;
+ use super::shader_element::ShaderRenderElement;
+ use super::shaders::{mat3_uniform, ProgramType, Shaders};
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ /// Renders a wide variety of borders and border parts.
+@@ -291,6 +292,7 @@ impl RenderElement<GlesRenderer> for BorderRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for BorderRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/render_helpers/clipped_surface.rs w/src/render_helpers/clipped_surface.rs
+index 805e1bf..4d1d5d1 100644
+--- i/src/render_helpers/clipped_surface.rs
++++ w/src/render_helpers/clipped_surface.rs
+@@ -11,6 +11,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+ use super::damage::ExtraDamage;
+ use super::renderer::{AsGlesFrame as _, NiriRenderer};
+ use super::shaders::{mat3_uniform, Shaders};
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ #[derive(Debug)]
+@@ -237,6 +238,7 @@ impl RenderElement<GlesRenderer> for ClippedSurfaceRenderElement<GlesRenderer> {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>>
+     for ClippedSurfaceRenderElement<TtyRenderer<'render>>
+ {
+diff --git i/src/render_helpers/offscreen.rs w/src/render_helpers/offscreen.rs
+index 7798a48..0b9d34e 100644
+--- i/src/render_helpers/offscreen.rs
++++ w/src/render_helpers/offscreen.rs
+@@ -19,6 +19,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+ 
+ use super::encompassing_geo;
+ use super::renderer::AsGlesFrame as _;
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ /// Buffer for offscreen rendering.
+@@ -330,6 +331,7 @@ impl RenderElement<GlesRenderer> for OffscreenRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for OffscreenRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/render_helpers/primary_gpu_texture.rs w/src/render_helpers/primary_gpu_texture.rs
+index 1d31858..d0bc7e7 100644
+--- i/src/render_helpers/primary_gpu_texture.rs
++++ w/src/render_helpers/primary_gpu_texture.rs
+@@ -5,6 +5,7 @@ use smithay::utils::{Buffer, Physical, Rectangle, Scale, Transform};
+ 
+ use super::renderer::AsGlesFrame;
+ use super::texture::TextureRenderElement;
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ /// Wrapper for a texture from the primary GPU for rendering with the primary GPU.
+@@ -74,6 +75,7 @@ impl RenderElement<GlesRenderer> for PrimaryGpuTextureRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for PrimaryGpuTextureRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/render_helpers/render_elements.rs w/src/render_helpers/render_elements.rs
+index de52602..05dced9 100644
+--- i/src/render_helpers/render_elements.rs
++++ w/src/render_helpers/render_elements.rs
+@@ -120,6 +120,7 @@ macro_rules! niri_render_elements {
+             }
+         }
+ 
++        #[cfg(feature = "tty-backend")]
+         impl<'render> smithay::backend::renderer::element::RenderElement<$crate::backend::tty::TtyRenderer<'render>>
+             for $($name_R<$crate::backend::tty::TtyRenderer<'render>>)? $($name_no_R)?
+         {
+diff --git i/src/render_helpers/renderer.rs w/src/render_helpers/renderer.rs
+index 9c42ea3..6b00dc3 100644
+--- i/src/render_helpers/renderer.rs
++++ w/src/render_helpers/renderer.rs
+@@ -4,6 +4,7 @@ use smithay::backend::renderer::{
+     Bind, ExportMem, ImportAll, ImportMem, Offscreen, Renderer, RendererSuper, Texture,
+ };
+ 
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer};
+ 
+ /// Trait with our main renderer requirements to save on the typing.
+@@ -47,6 +48,7 @@ impl AsGlesRenderer for GlesRenderer {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl AsGlesRenderer for TtyRenderer<'_> {
+     fn as_gles_renderer(&mut self) -> &mut GlesRenderer {
+         self.as_mut()
+@@ -67,6 +69,7 @@ impl<'frame, 'buffer> AsGlesFrame<'frame, 'buffer> for GlesFrame<'frame, 'buffer
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'frame, 'buffer> AsGlesFrame<'frame, 'buffer> for TtyFrame<'_, 'frame, 'buffer> {
+     fn as_gles_frame(&mut self) -> &mut GlesFrame<'frame, 'buffer> {
+         self.as_mut()
+diff --git i/src/render_helpers/resize.rs w/src/render_helpers/resize.rs
+index 4f03a74..66f47be 100644
+--- i/src/render_helpers/resize.rs
++++ w/src/render_helpers/resize.rs
+@@ -11,6 +11,7 @@ use smithay::utils::{Buffer, Logical, Physical, Rectangle, Scale, Size, Transfor
+ use super::renderer::{AsGlesFrame, NiriRenderer};
+ use super::shader_element::ShaderRenderElement;
+ use super::shaders::{mat3_uniform, ProgramType, Shaders};
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ #[derive(Debug)]
+@@ -179,6 +180,7 @@ impl RenderElement<GlesRenderer> for ResizeRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for ResizeRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/render_helpers/shader_element.rs w/src/render_helpers/shader_element.rs
+index 04f5ab0..16a3202 100644
+--- i/src/render_helpers/shader_element.rs
++++ w/src/render_helpers/shader_element.rs
+@@ -15,6 +15,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size};
+ use super::renderer::AsGlesFrame;
+ use super::resources::Resources;
+ use super::shaders::{ProgramType, Shaders};
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ /// Renders a shader with optional texture input, on the primary GPU.
+@@ -516,6 +517,7 @@ impl RenderElement<GlesRenderer> for ShaderRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for ShaderRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/render_helpers/shadow.rs w/src/render_helpers/shadow.rs
+index 3fc623d..bd33ae3 100644
+--- i/src/render_helpers/shadow.rs
++++ w/src/render_helpers/shadow.rs
+@@ -10,6 +10,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+ use super::renderer::NiriRenderer;
+ use super::shader_element::ShaderRenderElement;
+ use super::shaders::{mat3_uniform, ProgramType, Shaders};
++#[cfg(feature = "tty-backend")]
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+ 
+ /// Renders a rounded rectangle shadow.
+@@ -252,6 +253,7 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
+     }
+ }
+ 
++#[cfg(feature = "tty-backend")]
+ impl<'render> RenderElement<TtyRenderer<'render>> for ShadowRenderElement {
+     fn draw(
+         &self,
+diff --git i/src/ui/config_error_notification.rs w/src/ui/config_error_notification.rs
+index 9b414f0..02ead3c 100644
+--- i/src/ui/config_error_notification.rs
++++ w/src/ui/config_error_notification.rs
+@@ -11,7 +11,7 @@ use pangocairo::pango::FontDescription;
+ use smithay::backend::renderer::element::Kind;
+ use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
+ use smithay::output::Output;
+-use smithay::reexports::gbm::Format as Fourcc;
++use smithay::backend::allocator::Fourcc;
+ use smithay::utils::{Point, Transform};
+ 
+ use crate::animation::{Animation, Clock};
+diff --git i/src/ui/exit_confirm_dialog.rs w/src/ui/exit_confirm_dialog.rs
+index 6458558..d62e26a 100644
+--- i/src/ui/exit_confirm_dialog.rs
++++ w/src/ui/exit_confirm_dialog.rs
+@@ -6,7 +6,7 @@ use pangocairo::cairo::{self, ImageSurface};
+ use pangocairo::pango::{Alignment, FontDescription};
+ use smithay::backend::renderer::element::Kind;
+ use smithay::output::Output;
+-use smithay::reexports::gbm::Format as Fourcc;
++use smithay::backend::allocator::Fourcc;
+ use smithay::utils::Transform;
+ 
+ use crate::render_helpers::memory::MemoryBuffer;
+diff --git i/src/ui/hotkey_overlay.rs w/src/ui/hotkey_overlay.rs
+index 7042d2c..8651c2e 100644
+--- i/src/ui/hotkey_overlay.rs
++++ w/src/ui/hotkey_overlay.rs
+@@ -11,7 +11,7 @@ use smithay::backend::renderer::element::Kind;
+ use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
+ use smithay::input::keyboard::xkb::keysym_get_name;
+ use smithay::output::{Output, WeakOutput};
+-use smithay::reexports::gbm::Format as Fourcc;
++use smithay::backend::allocator::Fourcc;
+ use smithay::utils::{Scale, Transform};
+ 
+ use crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement;
+diff --git i/src/utils/xwayland/mod.rs w/src/utils/xwayland/mod.rs
+index a04b5a5..0825f29 100644
+--- i/src/utils/xwayland/mod.rs
++++ w/src/utils/xwayland/mod.rs
+@@ -1,4 +1,5 @@
+ use std::os::fd::OwnedFd;
++#[cfg(not(target_os = "redox"))]
+ use std::os::linux::net::SocketAddrExt;
+ use std::os::unix::net::{SocketAddr, UnixListener};
+ 
+@@ -82,12 +83,18 @@ fn bind_to_socket(addr: &SocketAddr) -> anyhow::Result<UnixListener> {
+     Ok(listener)
+ }
+ 
++#[cfg(not(target_os = "redox"))]
+ fn bind_to_abstract_socket(display: u32) -> anyhow::Result<UnixListener> {
+     let name = format!("/tmp/.X11-unix/X{display}");
+     let addr = SocketAddr::from_abstract_name(name).unwrap();
+     bind_to_socket(&addr)
+ }
+ 
++#[cfg(target_os = "redox")]
++fn bind_to_abstract_socket(_display: u32) -> anyhow::Result<UnixListener> {
++    anyhow::bail!("abstract unix sockets are not supported on Redox")
++}
++
+ fn bind_to_unix_socket(display: u32) -> anyhow::Result<(UnixListener, Unlink)> {
+     let name = format!("/tmp/.X11-unix/X{display}");
+     let addr = SocketAddr::from_pathname(&name).unwrap();
+diff --git i/src/window/mapped.rs w/src/window/mapped.rs
+index ec7c67b..8c40739 100644
+--- i/src/window/mapped.rs
++++ w/src/window/mapped.rs
+@@ -727,8 +727,8 @@ impl LayoutElement for Mapped {
+                 (&configure.state, configure.serial)
+             } else {
+                 (
+-                    role.last_acked.as_ref().unwrap(),
+-                    role.configure_serial.unwrap(),
++                    &role.last_acked.as_ref().unwrap().state,
++                    role.last_acked.as_ref().unwrap().serial,
+                 )
+             };
+ 
+@@ -740,7 +740,7 @@ impl LayoutElement for Mapped {
+ 
+         if let Some(serial) = already_sent {
+             if let Some(current_serial) =
+-                with_toplevel_role(self.toplevel(), |role| role.current_serial)
++                with_toplevel_role(self.toplevel(), |role| role.last_acked.as_ref().map(|c| c.serial))
+             {
+                 // God this triple negative...
+                 if !current_serial.is_no_older_than(&serial) {
+@@ -805,7 +805,7 @@ impl LayoutElement for Mapped {
+ 
+     fn has_ssd(&self) -> bool {
+         let toplevel = self.toplevel();
+-        let mode = with_toplevel_role(self.toplevel(), |role| role.current.decoration_mode);
++        let mode = with_toplevel_role(self.toplevel(), |role| role.current_server_state().decoration_mode);
+ 
+         match mode {
+             Some(zxdg_toplevel_decoration_v1::Mode::ServerSide) => true,
+@@ -895,7 +895,7 @@ impl LayoutElement for Mapped {
+         with_toplevel_role(self.toplevel(), |attributes| {
+             if let Some(server_pending) = &attributes.server_pending {
+                 let current_server = attributes.current_server_state();
+-                if server_pending != current_server {
++                if *server_pending != current_server {
+                     // Something changed. Check if the only difference is the size, and if the
+                     // current server size matches the current committed size.
+                     let mut current_server_same_size = current_server.clone();
+@@ -903,12 +903,12 @@ impl LayoutElement for Mapped {
+                     if current_server_same_size == *server_pending {
+                         // Only the size changed. Check if the window committed our previous size
+                         // request.
+-                        if attributes.current.size == current_server.size {
++                        if attributes.current_server_state().size == current_server.size {
+                             // The window had committed for our previous size change, so we can
+                             // change the size again.
+                             trace!(
+                                 "current size matches server size: {:?}",
+-                                attributes.current.size
++                                attributes.current_server_state().size
+                             );
+                             ConfigureIntent::CanSend
+                         } else {
+@@ -960,7 +960,7 @@ impl LayoutElement for Mapped {
+                 }
+ 
+                 let server_pending = role.server_pending.as_ref().unwrap();
+-                server_pending != role.current_server_state()
++                *server_pending != role.current_server_state()
+             });
+ 
+         if has_pending_changes {
+@@ -1032,7 +1032,7 @@ impl LayoutElement for Mapped {
+         }
+ 
+         with_toplevel_role(self.toplevel(), |role| {
+-            role.current
++            role.current_server_state()
+                 .states
+                 .contains(xdg_toplevel::State::Fullscreen)
+         })
+@@ -1096,12 +1096,12 @@ impl LayoutElement for Mapped {
+                 (&configure.state, configure.serial)
+             } else {
+                 (
+-                    role.last_acked.as_ref().unwrap(),
+-                    role.configure_serial.unwrap(),
++                    &role.last_acked.as_ref().unwrap().state,
++                    role.last_acked.as_ref().unwrap().serial,
+                 )
+             };
+ 
+-            if let Some(current_serial) = role.current_serial {
++            if let Some(current_serial) = role.last_acked.as_ref().map(|c| c.serial) {
+                 if !current_serial.is_no_older_than(&last_serial) {
+                     return Some((
+                         last_sent.size.unwrap_or_default(),

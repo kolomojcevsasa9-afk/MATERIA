@@ -11,8 +11,8 @@ filesystem_size = 3000
 [packages]
 
 # GUI Apps
-cosmic-monitor = {}
-cosmic-reader = {}
+materia-monitor = {}
+materia-reader = {}
 periodictable = {}
 servo = {}
 webkitgtk3 = {}

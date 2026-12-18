@@ -1,5 +1,6 @@
 [source]
 git = "https://gitlab.redox-os.org/redox-os/orbital.git"
+patches = ["window-open-anim.patch"]
 
 [build]
 template = "cargo"

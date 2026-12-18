@@ -11,12 +11,20 @@ autotools_recursive_regenerate
 [build]
 template = "custom"
 script = """
-DYNAMIC_INIT
+DYNAMIC_STATIC_INIT
+# Needed by shared libraries linking this archive statically, e.g. libxml2
+export CFLAGS="${CFLAGS} -fPIC"
 COOKBOOK_CONFIGURE_FLAGS+=(
     --disable-lzmadec
     --disable-lzmainfo
     --disable-xz
     --disable-xzdec
 )
+if [ "${TARGET}" = "x86_64-unknown-linux-gnu" ]; then
+    # Host build on GNU/Linux: --with-pic conflicts with shared+static
+    COOKBOOK_CONFIGURE_FLAGS+=(--disable-shared)
+else
+    COOKBOOK_CONFIGURE_FLAGS+=(--with-pic)
+fi
 cookbook_configure
 """

@@ -12,7 +12,19 @@ dependencies = [
     "x11proto",
     "xcb-proto",
 ]
-template = "configure"
-configureflags = [
-    "--disable-devel-docs",
-]
+template = "custom"
+script = """
+DYNAMIC_INIT
+cookbook_configure --disable-devel-docs
+# libtool relinks the extension libraries at install time, adding -L/usr/lib which
+# makes the linker pick up the host's glibc (libc_nonshared.a), producing .so files
+# with unresolvable versioned GLIBC symbol references. Overwrite the installed
+# libraries with the correct Redox-built ones from the build directory.
+for lib in "${COOKBOOK_BUILD}"/src/.libs/*.so.*.*.*
+do
+    case "$lib" in
+        *T) continue ;;
+    esac
+    cp -fv "$lib" "${COOKBOOK_STAGE}/usr/lib/$(basename "$lib")"
+done
+"""

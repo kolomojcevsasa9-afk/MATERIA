@@ -9,5 +9,5 @@ filesystem_size = 1536
 
 # Package settings
 [packages]
-cosmic-reader = {}
+materia-reader = {}
 rustconf2025 = {}

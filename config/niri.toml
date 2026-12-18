@@ -1,0 +1,396 @@
+# Niri scrollable-tiling Wayland compositor configuration for Redox
+# Based on desktop.toml, but niri is the one and only native display server:
+# its Redox backend renders straight into the DRM framebuffer obtained from
+# the graphics scheme (surfaceless EGL / llvmpipe) and reads input from
+# inputd. No Orbital component is installed or started: the orbital, orbdata,
+# orbutils (orblogin, launcher) and orbterm packages are all excluded, and no
+# init script references Orbital.
+#
+# Build with: make CONFIG_NAME=niri image
+# Run with:   make CONFIG_NAME=niri qemu gpu=virtio
+# Or on VGA:  make CONFIG_NAME=niri qemu gpu=vga
+# Both virtio-gpud and vesad expose the Redox KMS/DRM interface used by niri.
+# On real hardware the Intel iHD driver is supported as well.
+
+include = ["desktop.toml"]
+
+# General settings
+[general]
+# Filesystem size in MiB
+filesystem_size = 4096
+
+# Package settings
+[packages]
+# Cut every Orbital package. (orbterm is also ignored by desktop.toml; the
+# explicit line keeps this config correct if that changes.)
+orbital = "ignore"
+orbdata = "ignore"
+orbutils = "ignore"
+orbterm = "ignore"
+adwaita-icon-theme = {}
+bash = {}
+cairo = {}
+libxcursor = {}
+mesa = {}
+materia-app-library = {}
+materia-edit = {}
+materia-files = {}
+materia-icons = {}
+materia-term = {}
+netsurf = {}
+niri = {}
+pango = {}
+pixman = {}
+"pop-icon-theme.cursors" = {}
+wayland-rs = {}
+xkeyboard-config = {}
+
+# desktop-minimal.toml starts Orbital from /usr/lib/init.d/20_orbital.
+# Config files cannot delete files, so the script is emptied here (like
+# desktop-minimal empties 30_console_switch) and niri gets its own script.
+[[files]]
+path = "/usr/lib/init.d/20_orbital"
+data = ""
+
+# Boot straight into niri. inputd and the graphics drivers are already running
+# from the initfs; niri opens the active KMS display (vesad or a hardware
+# driver) and activates its own VT (see the Redox backend), so the session
+# script needs no VT plumbing.
+[[files]]
+path = "/usr/lib/init.d/20_niri"
+data = """
+requires_weak 10_net.target 20_audiod.service
+nowait niri-session
+"""
+
+# desktop.toml also pulls in server.toml -> minimal.toml, which re-adds
+# 30_console_switch ("inputd -A 2") after desktop-minimal emptied it. Empty it
+# here (top-level entries win) so the active VT stays on niri's VT 3.
+[[files]]
+path = "/usr/lib/init.d/30_console_switch"
+data = ""
+
+# Session launcher: prepares the environment and starts niri with the Redox
+# config. Passing --config explicitly stops niri from creating/loading its
+# upstream default config (which would try to spawn waybar).
+#
+# No display waiting and no VT handling here: the niri Redox backend itself
+# opens the active display (virtio-gpud, vesad, or ihdgd) and activates its VT,
+# exactly like Orbital does (open display, then inputd -A).
+[[files]]
+path = "/usr/bin/niri-session"
+mode = 0o755
+data = """
+#!/usr/bin/env bash
+
+set -ex
+
+# Prepare environment
+unset DISPLAY
+unset WAYLAND_DISPLAY
+unset WAYLAND_SOCKET
+export HOME=/root
+export RUST_BACKTRACE=full
+export RUST_LOG=info
+export XCURSOR_THEME=Pop
+export XDG_RUNTIME_DIR=/tmp/run/user/0
+export XDG_CURRENT_DESKTOP=niri
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=niri
+
+# Create XDG runtime directory
+mkdir -p /tmp/run/user/0
+chmod 700 /tmp/run/user/0
+
+# Run niri on its native Redox backend.
+# Keep niri's own logs off the VT console: fbcond would redraw them over the
+# framebuffer niri is scanning out. The log is still available at /tmp/niri.log.
+exec /usr/bin/niri --session --config /etc/niri/config.kdl > /tmp/niri.log 2>&1
+"""
+
+# Login schemes: same as base.toml, but without the Orbital compositor scheme.
+[[files]]
+path = "/etc/login_schemes.toml"
+data = """
+[user_schemes.root]
+schemes = ["*"]
+[user_schemes.user]
+schemes = [
+  # Kernel schemes
+  "debug",
+  "event",
+  "memory",
+  "pipe",
+  "time",
+  "sys",
+  # Base schemes
+  "rand",
+  "null",
+  "zero",
+  "log",
+  # Network schemes
+  "ip",
+  "icmp",
+  "tcp",
+  "udp",
+  # IPC schemes
+  "shm",
+  "chan",
+  "uds_stream",
+  "uds_dgram",
+  # File schemes
+  "file",
+  # Display schemes
+  "display*",
+  # Other schemes
+  "proc",
+  "pty",
+  "sudo",
+  "audio",
+]
+"""
+
+# niri's xcursor lookup uses the "default" theme name unless configured, so
+# point /usr/share/icons/default at the installed Pop cursor theme.
+[[files]]
+path = "/usr/share/icons/default"
+data = "Pop"
+symlink = true
+
+# niri configuration: full default keybindings, adapted for Redox apps
+[[files]]
+path = "/etc/niri/config.kdl"
+data = """
+// Redox niri configuration
+// Keybinding reference: https://github.com/niri-wm/niri/wiki/Configuration:-Key-Bindings
+//
+// niri runs with its native Redox backend (direct framebuffer + inputd), so
+// "Mod" is Super (Mod4), delivered unmodified by the Redox input pipeline.
+
+// Environment variables for launched applications
+environment {
+    XDG_CURRENT_DESKTOP "niri"
+    XDG_SESSION_TYPE "wayland"
+    XDG_SESSION_DESKTOP "niri"
+}
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+        // numlock on by default
+        numlock
+    }
+
+    touchpad {
+        tap
+        natural-scroll
+    }
+
+    mouse {
+        natural-scroll
+    }
+
+    // Warp the mouse to the focused window
+    warp-mouse-to-focus
+}
+
+// Cursor theme (Pop is installed via pop-icon-theme.cursors).
+// The niri Redox backend scales inputd absolute pointer events (0..=65535,
+// vmmouse/USB tablet range) to the output size and warps the pointer to the
+// center of the screen at startup, so the cursor is visible right away.
+cursor {
+    xcursor-theme "Pop"
+    xcursor-size 24
+    hide-when-typing false
+}
+
+// Screenshots go to /tmp (always exists on Redox; ~/Pictures may not)
+screenshot-path "/tmp/screenshot-%Y-%m-%d_%H-%M-%S.png"
+
+// The native Redox backend creates a single output named after the DRM
+// connector interface id. In QEMU with gpu=virtio the virtio-gpud connector
+// reports interface Unknown (0), i.e. "redox-0".
+output "redox-0" {
+    scale 1.0
+    // Light gray desktop background.
+    background-color "#d3d3d3"
+}
+
+// Light gray background, niri blue (#1e97b5) accent for the focus ring
+layout {
+    gaps 8
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width { proportion 0.5; }
+
+    focus-ring {
+        width 2
+        active-color "#1e97b5"
+        inactive-color "#123c46"
+    }
+
+    border {
+        off
+    }
+
+    shadow {
+        on
+    }
+}
+
+// All windows open in the tiling layout by default
+window-rule {
+    open-floating false
+}
+
+binds {
+    // Show the hotkey overlay (Mod is Super)
+    Mod+Shift+Slash { show-hotkey-overlay; }
+
+    // Applications
+    // NOTE: package names are materia-*, but the installed binaries are still
+    // named cosmic-* (and the Netsurf framebuffer frontend is netsurf-fb).
+    Mod+T hotkey-overlay-title="Open a Terminal: cosmic-term" { spawn "cosmic-term"; }
+    Mod+Return hotkey-overlay-title="Open a Terminal: cosmic-term" { spawn "cosmic-term"; }
+    Mod+D hotkey-overlay-title="Run an Application: cosmic-app-library" { spawn "cosmic-app-library"; }
+    Mod+E hotkey-overlay-title="File Manager: cosmic-files" { spawn "cosmic-files"; }
+    Mod+W hotkey-overlay-title="Web Browser: netsurf-fb" { spawn "netsurf-fb"; }
+    Mod+N hotkey-overlay-title="Text Editor: cosmic-edit" { spawn "cosmic-edit"; }
+
+    // Overview: zoomed-out view of workspaces and windows
+    Mod+O repeat=false { toggle-overview; }
+
+    Mod+Q repeat=false { close-window; }
+
+    // Focus movement (arrows + vim keys)
+    Mod+Left  { focus-column-left; }
+    Mod+Down  { focus-window-down; }
+    Mod+Up    { focus-window-up; }
+    Mod+Right { focus-column-right; }
+    Mod+H     { focus-column-left; }
+    Mod+J     { focus-window-down; }
+    Mod+K     { focus-window-up; }
+    Mod+L     { focus-column-right; }
+
+    // Move windows/columns
+    Mod+Ctrl+Left  { move-column-left; }
+    Mod+Ctrl+Down  { move-window-down; }
+    Mod+Ctrl+Up    { move-window-up; }
+    Mod+Ctrl+Right { move-column-right; }
+    Mod+Ctrl+H     { move-column-left; }
+    Mod+Ctrl+J     { move-window-down; }
+    Mod+Ctrl+K     { move-window-up; }
+    Mod+Ctrl+L     { move-column-right; }
+
+    Mod+Home { focus-column-first; }
+    Mod+End  { focus-column-last; }
+    Mod+Ctrl+Home { move-column-to-first; }
+    Mod+Ctrl+End  { move-column-to-last; }
+
+    // Workspace navigation
+    Mod+Page_Down      { focus-workspace-down; }
+    Mod+Page_Up        { focus-workspace-up; }
+    Mod+U              { focus-workspace-down; }
+    Mod+I              { focus-workspace-up; }
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
+    Mod+Ctrl+U         { move-column-to-workspace-down; }
+    Mod+Ctrl+I         { move-column-to-workspace-up; }
+
+    Mod+Shift+Page_Down { move-workspace-down; }
+    Mod+Shift+Page_Up   { move-workspace-up; }
+    Mod+Shift+U         { move-workspace-down; }
+    Mod+Shift+I         { move-workspace-up; }
+
+    // Mouse wheel scrolling
+    Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+    Mod+Ctrl+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
+
+    Mod+WheelScrollRight      { focus-column-right; }
+    Mod+WheelScrollLeft       { focus-column-left; }
+    Mod+Ctrl+WheelScrollRight { move-column-right; }
+    Mod+Ctrl+WheelScrollLeft  { move-column-left; }
+
+    Mod+Shift+WheelScrollDown      { focus-column-right; }
+    Mod+Shift+WheelScrollUp        { focus-column-left; }
+    Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
+    Mod+Ctrl+Shift+WheelScrollUp   { move-column-left; }
+
+    // Focus workspaces by index
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+Ctrl+1 { move-column-to-workspace 1; }
+    Mod+Ctrl+2 { move-column-to-workspace 2; }
+    Mod+Ctrl+3 { move-column-to-workspace 3; }
+    Mod+Ctrl+4 { move-column-to-workspace 4; }
+    Mod+Ctrl+5 { move-column-to-workspace 5; }
+    Mod+Ctrl+6 { move-column-to-workspace 6; }
+    Mod+Ctrl+7 { move-column-to-workspace 7; }
+    Mod+Ctrl+8 { move-column-to-workspace 8; }
+    Mod+Ctrl+9 { move-column-to-workspace 9; }
+
+    // Switch focus between the current and the previous workspace
+    Mod+Tab { focus-workspace-previous; }
+
+    // Move the focused window in and out of a column
+    Mod+BracketLeft  { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+
+    // Consume one window from the right into the focused column
+    Mod+Comma  { consume-window-into-column; }
+    // Expel the bottom window from the focused column to the right
+    Mod+Period { expel-window-from-column; }
+
+    // Column/window sizing
+    Mod+R { switch-preset-column-width; }
+    Mod+Shift+R { switch-preset-window-height; }
+    Mod+Ctrl+R { reset-window-height; }
+    Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+Ctrl+F { expand-column-to-available-width; }
+
+    Mod+C { center-column; }
+    Mod+Ctrl+C { center-visible-columns; }
+
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+
+    // Floating / tiling
+    Mod+V       { toggle-window-floating; }
+    Mod+Shift+V { switch-focus-between-floating-and-tiling; }
+
+    // Tabbed column display
+    Mod+B { toggle-column-tabbed-display; }
+
+    // Screenshots
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+
+    // Keyboard shortcuts inhibitor escape hatch
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+
+    // Quit (with confirmation dialog)
+    Mod+Shift+E { quit; }
+    Ctrl+Alt+Delete { quit; }
+}
+"""

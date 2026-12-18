@@ -10,7 +10,7 @@ filesystem_size = 4000
 # Package settings
 [packages]
 # apps
-cosmic-text = {}
+materia-text = {}
 pixelcannon = {}
 sodium = {}
 
