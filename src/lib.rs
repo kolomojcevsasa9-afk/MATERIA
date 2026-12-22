@@ -55,7 +55,7 @@ pub enum Error {
         dst: PathBuf,
         context: &'static str,
     },
-    Command(Command, ExitStatus),
+    Command(Box<(Command, ExitStatus)>),
     Package(pkg::PackageError),
     PackageBackend(pkg::backend::Error),
     Pkgar(pkgar::Error),
@@ -100,7 +100,8 @@ impl Display for Error {
                     source
                 )
             }
-            Error::Command(command, exit_status) => {
+            Error::Command(command) => {
+                let (command, exit_status) = &**command;
                 write!(
                     f,
                     "Failed to run [{:?}]: exited with status {}",

@@ -1,0 +1,24 @@
+[cursor]
+image = "/usr/share/cursor.png"
+
+[font]
+regular = "/usr/share/fonts/regular.ttf"
+bold = "/usr/share/fonts/bold.ttf"
+italic = "/usr/share/fonts/italic.ttf"
+bold_italic = "/usr/share/fonts/bold_italic.ttf"
+
+[display]
+width = 1920
+height = 1080
+
+[window]
+border_width = 2
+title_height = 24
+
+[desktop]
+background = "/usr/share/background.png"
+icons = true
+
+[login]
+user = "user"
+password = "password"

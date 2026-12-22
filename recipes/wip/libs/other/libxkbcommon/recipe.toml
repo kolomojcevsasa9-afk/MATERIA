@@ -20,9 +20,12 @@ dependencies = [
 ]
 script = """
 DYNAMIC_INIT
+# Create static libraries instead of shared
+LIBRARY=static
 cookbook_meson \
+    -Ddefault_library=$LIBRARY \
     -Denable-wayland=false \
-    -Denable-x11=true
+    -Denable-x11=false
 """
 
 [package]

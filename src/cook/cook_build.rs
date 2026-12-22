@@ -594,7 +594,7 @@ fn build_is_source_newer(
     newer
 }
 
-pub fn remove_stage_dir(stage_dir: &PathBuf) -> crate::Result<()> {
+pub fn remove_stage_dir(stage_dir: &Path) -> crate::Result<()> {
     if stage_dir.is_dir() {
         fs::remove_all(stage_dir)?;
     }
@@ -639,7 +639,7 @@ pub fn get_sub_target_dir(target_dir: &Path, sub_path: &str) -> PathBuf {
 
 fn build_deps_dir(
     logger: &PtyOut,
-    deps_dir: &PathBuf,
+    deps_dir: &Path,
     dep_pkgars: &BTreeSet<(PackageName, PathBuf)>,
     check_init_tag: bool,
     write_init_tag: bool,
@@ -739,7 +739,7 @@ fn build_deps_dir(
     Ok(false)
 }
 
-fn clean_deps_dir(deps_dir: &PathBuf) -> Result<bool> {
+fn clean_deps_dir(deps_dir: &Path) -> Result<bool> {
     // this retain tags for future check
     let tags_dir = deps_dir.join(".tags");
     let tags_dir_tmp = deps_dir.with_added_extension("tags");
@@ -754,7 +754,7 @@ fn clean_deps_dir(deps_dir: &PathBuf) -> Result<bool> {
 fn build_auto_deps(
     recipe: &Recipe,
     auto_deps_path: &Path,
-    stage_dirs: &Vec<PathBuf>,
+    stage_dirs: &[PathBuf],
     cached: bool,
     cook_config: &CookConfig,
     mut dep_pkgars: BTreeSet<(PackageName, PathBuf)>,
@@ -890,7 +890,7 @@ mod tests {
         );
 
         let entries =
-            super::auto_deps_from_dynamic_linking(&vec![root.clone()], &Default::default(), &None);
+            super::auto_deps_from_dynamic_linking(&[root.clone()], &Default::default(), &None);
         assert!(
             entries.is_empty(),
             "auto_deps shouldn't have yielded any libraries"

@@ -133,6 +133,13 @@ gdb: FORCE
 gdb-userspace: FORCE
 	rust-gdb $(GDB_APP_FILE) --eval-command="add-symbol-file $(GDB_KERNEL_FILE)" --eval-command="target remote :1234"
 
+# QEMU targets
+# The actual qemu target (qemu: qemu-deps) lives in mk/qemu.mk
+run: qemu
+
+run-simple:
+	$(MAKE) ARCH=$(ARCH) BOARD=$(BOARD) CONFIG_NAME=desktop-minimal qemu
+
 # An empty target
 FORCE:
 

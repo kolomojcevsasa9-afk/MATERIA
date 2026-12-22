@@ -1,9 +1,6 @@
 [source]
 tar = "https://www.x.org/releases/individual/xcb/libxcb-1.17.0.tar.xz"
 blake3 = "3dce3b8adc257177dfec9b6b6cf55eeac13921520dd6c372fd8f9d867600337b"
-script = """
-autotools_recursive_regenerate
-"""
 
 [build]
 dependencies = [
@@ -15,16 +12,18 @@ dependencies = [
 template = "custom"
 script = """
 DYNAMIC_INIT
-cookbook_configure --disable-devel-docs
+cookbook_configure --disable-devel-docs --enable-static
 # libtool relinks the extension libraries at install time, adding -L/usr/lib which
 # makes the linker pick up the host's glibc (libc_nonshared.a), producing .so files
 # with unresolvable versioned GLIBC symbol references. Overwrite the installed
 # libraries with the correct Redox-built ones from the build directory.
-for lib in "${COOKBOOK_BUILD}"/src/.libs/*.so.*.*.*
-do
-    case "$lib" in
-        *T) continue ;;
-    esac
-    cp -fv "$lib" "${COOKBOOK_STAGE}/usr/lib/$(basename "$lib")"
-done
+if [ -n "$(ls "${COOKBOOK_BUILD}"/src/.libs/*.so.*.*.* 2>/dev/null)" ]; then
+    for lib in "${COOKBOOK_BUILD}"/src/.libs/*.so.*.*.*
+    do
+        case "$lib" in
+            *T) continue ;;
+        esac
+        cp -fv "$lib" "${COOKBOOK_STAGE}/usr/lib/$(basename "$lib")"
+    done
+fi
 """

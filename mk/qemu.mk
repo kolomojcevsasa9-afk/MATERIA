@@ -38,6 +38,9 @@ else ifeq ($(ARCH),x86_64)
 		FIRMWARE=$(firstword \
 			$(wildcard /usr/share/ovmf/OVMF.fd) \
 			$(wildcard /usr/share/OVMF/OVMF_CODE.fd) \
+			$(wildcard /usr/share/OVMF/x64/OVMF.4m.fd) \
+			$(wildcard /usr/share/edk2/x64/OVMF.4m.fd) \
+			$(wildcard /usr/share/edk2-ovmf/x64/OVMF.4m.fd) \
 		)
 		ifeq ($(FIRMWARE),)
 			PFLASH0=$(firstword \

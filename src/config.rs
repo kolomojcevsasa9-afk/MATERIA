@@ -305,7 +305,7 @@ mod tests {
             CookConfig {
                 offline: false,
                 jobs: std::thread::available_parallelism()
-                    .map(|f| usize::from(f))
+                    .map(usize::from)
                     .unwrap_or(1),
                 tui: true,
                 logs: true,

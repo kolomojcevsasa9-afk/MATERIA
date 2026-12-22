@@ -301,7 +301,7 @@ pub fn walk_tree_entry(
     for (i, dep_name) in dependencies.iter().enumerate() {
         data.dependents
             .entry((*dep_name).clone())
-            .or_insert_with(HashSet::new)
+            .or_default()
             .insert(package_name.clone());
         walk_tree_entry(
             dep_name,

@@ -12,7 +12,10 @@
 # Both virtio-gpud and vesad expose the Redox KMS/DRM interface used by niri.
 # On real hardware the Intel iHD driver is supported as well.
 
-include = ["desktop.toml"]
+# server.toml pulls in minimal.toml -> base.toml (like desktop.toml does),
+# but does not add the libcosmic-based materia apps, which currently do not
+# build: their libcosmic git deps are out of sync with the Cargo.lock files.
+include = ["server.toml"]
 
 # General settings
 [general]
@@ -21,27 +24,22 @@ filesystem_size = 4096
 
 # Package settings
 [packages]
-# Cut every Orbital package. (orbterm is also ignored by desktop.toml; the
-# explicit line keeps this config correct if that changes.)
-orbital = "ignore"
-orbdata = "ignore"
-orbutils = "ignore"
-orbterm = "ignore"
 adwaita-icon-theme = {}
 bash = {}
 cairo = {}
 libxcursor = {}
 mesa = {}
-materia-app-library = {}
-materia-edit = {}
-materia-files = {}
+dejavu = {}
+file = {}
+freefont = {}
+hicolor-icon-theme = {}
 materia-icons = {}
-materia-term = {}
 netsurf = {}
 niri = {}
 pango = {}
 pixman = {}
 "pop-icon-theme.cursors" = {}
+shared-mime-info = {}
 wayland-rs = {}
 xkeyboard-config = {}
 
@@ -63,9 +61,8 @@ requires_weak 10_net.target 20_audiod.service
 nowait niri-session
 """
 
-# desktop.toml also pulls in server.toml -> minimal.toml, which re-adds
-# 30_console_switch ("inputd -A 2") after desktop-minimal emptied it. Empty it
-# here (top-level entries win) so the active VT stays on niri's VT 3.
+# minimal.toml re-adds 30_console_switch ("inputd -A 2"). Empty it here
+# (top-level entries win) so the active VT stays on niri's VT 3.
 [[files]]
 path = "/usr/lib/init.d/30_console_switch"
 data = ""
@@ -203,7 +200,6 @@ input {
 cursor {
     xcursor-theme "Pop"
     xcursor-size 24
-    hide-when-typing false
 }
 
 // Screenshots go to /tmp (always exists on Redox; ~/Pictures may not)

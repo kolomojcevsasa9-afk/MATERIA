@@ -1,8 +1,7 @@
-diff --git i/Cargo.toml w/Cargo.toml
-index 5a35b6d..25766eb 100644
---- i/Cargo.toml
-+++ w/Cargo.toml
-@@ -27,14 +27,12 @@ tracy-client = { version = "0.18.2", default-features = false }
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-22 03:39:16.697631950 +0200
++++ b/Cargo.toml	2026-12-22 04:07:09.450029889 +0200
+@@ -27,14 +27,12 @@
  
  [workspace.dependencies.smithay]
  # version = "0.4.1"
@@ -20,7 +19,7 @@ index 5a35b6d..25766eb 100644
  
  [package]
  name = "niri"
-@@ -53,7 +51,6 @@ keywords = ["wayland", "compositor", "tiling", "smithay", "wm"]
+@@ -53,7 +51,6 @@
  anyhow.workspace = true
  arrayvec = "0.7.6"
  async-channel = "2.5.0"
@@ -28,7 +27,7 @@ index 5a35b6d..25766eb 100644
  atomic = "0.6.1"
  bitflags.workspace = true
  bytemuck = { version = "1.23.1", features = ["derive"] }
-@@ -61,56 +58,53 @@ calloop = { version = "0.14.2", features = ["executor", "futures-io"] }
+@@ -61,56 +58,56 @@
  clap = { workspace = true, features = ["string"] }
  clap_complete = "4.5.55"
  directories = "6.0.0"
@@ -88,6 +87,9 @@ index 5a35b6d..25766eb 100644
 +# Native Redox backend: DRM dumb-buffer framebuffer via the graphics scheme and input from inputd.
 +[target.'cfg(target_os = "redox")'.dependencies]
 +drm = "0.15.0"
++# Pinned: rustix 1.1.7 does not compile for x86_64-unknown-redox (errno crate unresolved);
++# 1.1.6 is the version the working build resolved to.
++rustix = "=1.1.6"
 +graphics-ipc = { git = "https://gitlab.redox-os.org/redox-os/base.git", rev = "c4f68cdce365713a9557c84a98642226ae62b073" }
 +inputd = { git = "https://gitlab.redox-os.org/redox-os/base.git", rev = "c4f68cdce365713a9557c84a98642226ae62b073" }
 +libredox = "0.2.0"
@@ -96,7 +98,7 @@ index 5a35b6d..25766eb 100644
  [dev-dependencies]
  approx = "0.5.1"
  calloop-wayland-source = "0.4.0"
-@@ -121,14 +115,40 @@ rayon = "1.10.0"
+@@ -121,14 +118,40 @@
  wayland-client = "0.31.10"
  xshell = "0.2.7"
  
@@ -143,11 +145,10 @@ index 5a35b6d..25766eb 100644
  # Enables the Tracy profiler instrumentation.
  profile-with-tracy = ["profiling/profile-with-tracy", "tracy-client/default"]
  # Enables the on-demand Tracy profiler instrumentation.
-diff --git i/niri-config/Cargo.toml w/niri-config/Cargo.toml
-index 54e0317..5052555 100644
---- i/niri-config/Cargo.toml
-+++ w/niri-config/Cargo.toml
-@@ -14,10 +14,15 @@ knuffel = "3.2.0"
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/niri-config/Cargo.toml b/niri-config/Cargo.toml
+--- a/niri-config/Cargo.toml	2026-12-22 03:39:16.697631950 +0200
++++ b/niri-config/Cargo.toml	2026-12-22 04:04:18.344654978 +0200
+@@ -14,10 +14,15 @@
  miette = { version = "5.10.0", features = ["fancy-no-backtrace"] }
  niri-ipc = { version = "25.5.1", path = "../niri-ipc" }
  regex = "1.11.1"
@@ -164,11 +165,10 @@ index 54e0317..5052555 100644
  [dev-dependencies]
  insta.workspace = true
  pretty_assertions = "1.4.1"
-diff --git i/niri-config/src/lib.rs w/niri-config/src/lib.rs
-index 0606787..9af98ce 100644
---- i/niri-config/src/lib.rs
-+++ w/niri-config/src/lib.rs
-@@ -21,6 +21,7 @@ use smithay::backend::renderer::Color32F;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+--- a/niri-config/src/lib.rs	2026-12-22 03:39:16.698492136 +0200
++++ b/niri-config/src/lib.rs	2026-12-22 04:04:18.345003795 +0200
+@@ -21,6 +21,7 @@
  use smithay::input::keyboard::keysyms::KEY_NoSymbol;
  use smithay::input::keyboard::xkb::{keysym_from_name, KEYSYM_CASE_INSENSITIVE};
  use smithay::input::keyboard::{Keysym, XkbConfig};
@@ -176,7 +176,7 @@ index 0606787..9af98ce 100644
  use smithay::reexports::input;
  
  pub const DEFAULT_BACKGROUND_COLOR: Color = Color::from_array_unpremul([0.25, 0.25, 0.25, 1.]);
-@@ -301,6 +302,7 @@ pub enum ClickMethod {
+@@ -301,6 +302,7 @@
      ButtonAreas,
  }
  
@@ -184,7 +184,7 @@ index 0606787..9af98ce 100644
  impl From<ClickMethod> for input::ClickMethod {
      fn from(value: ClickMethod) -> Self {
          match value {
-@@ -316,6 +318,7 @@ pub enum AccelProfile {
+@@ -316,6 +318,7 @@
      Flat,
  }
  
@@ -192,7 +192,7 @@ index 0606787..9af98ce 100644
  impl From<AccelProfile> for input::AccelProfile {
      fn from(value: AccelProfile) -> Self {
          match value {
-@@ -333,6 +336,7 @@ pub enum ScrollMethod {
+@@ -333,6 +336,7 @@
      OnButtonDown,
  }
  
@@ -200,7 +200,7 @@ index 0606787..9af98ce 100644
  impl From<ScrollMethod> for input::ScrollMethod {
      fn from(value: ScrollMethod) -> Self {
          match value {
-@@ -350,6 +354,7 @@ pub enum TapButtonMap {
+@@ -350,6 +354,7 @@
      LeftMiddleRight,
  }
  
@@ -208,11 +208,10 @@ index 0606787..9af98ce 100644
  impl From<TapButtonMap> for input::TapButtonMap {
      fn from(value: TapButtonMap) -> Self {
          match value {
-diff --git i/src/backend/headless.rs w/src/backend/headless.rs
-index 3c96f73..2ee2476 100644
---- i/src/backend/headless.rs
-+++ w/src/backend/headless.rs
-@@ -44,6 +44,7 @@ impl Headless {
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/backend/headless.rs b/src/backend/headless.rs
+--- a/src/backend/headless.rs	2026-12-22 03:39:16.700102846 +0200
++++ b/src/backend/headless.rs	2026-12-22 04:04:18.345305510 +0200
+@@ -44,6 +44,7 @@
                  size: (0, 0).into(),
                  subpixel: Subpixel::Unknown,
                  make: make.clone(),
@@ -220,11 +219,10 @@ index 3c96f73..2ee2476 100644
                  model: model.clone(),
              },
          );
-diff --git i/src/backend/mod.rs w/src/backend/mod.rs
-index 6fdd2ea..a7b273c 100644
---- i/src/backend/mod.rs
-+++ w/src/backend/mod.rs
-@@ -11,7 +11,9 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/backend/mod.rs b/src/backend/mod.rs
+--- a/src/backend/mod.rs	2026-12-22 03:39:16.700219061 +0200
++++ b/src/backend/mod.rs	2026-12-22 04:04:18.345385485 +0200
+@@ -11,7 +11,9 @@
  use crate::niri::Niri;
  use crate::utils::id::IdCounter;
  
@@ -234,7 +232,7 @@ index 6fdd2ea..a7b273c 100644
  pub use tty::Tty;
  
  pub mod winit;
-@@ -20,11 +22,19 @@ pub use winit::Winit;
+@@ -20,11 +22,19 @@
  pub mod headless;
  pub use headless::Headless;
  
@@ -254,7 +252,7 @@ index 6fdd2ea..a7b273c 100644
  }
  
  #[derive(PartialEq, Eq)]
-@@ -57,17 +67,23 @@ impl OutputId {
+@@ -57,17 +67,23 @@
  impl Backend {
      pub fn init(&mut self, niri: &mut Niri) {
          match self {
@@ -278,7 +276,7 @@ index 6fdd2ea..a7b273c 100644
          }
      }
  
-@@ -76,9 +92,12 @@ impl Backend {
+@@ -76,9 +92,12 @@
          f: impl FnOnce(&mut GlesRenderer) -> T,
      ) -> Option<T> {
          match self {
@@ -291,7 +289,7 @@ index 6fdd2ea..a7b273c 100644
          }
      }
  
-@@ -89,9 +108,12 @@ impl Backend {
+@@ -89,9 +108,12 @@
          target_presentation_time: Duration,
      ) -> RenderResult {
          match self {
@@ -304,7 +302,7 @@ index 6fdd2ea..a7b273c 100644
          }
      }
  
-@@ -104,55 +126,77 @@ impl Backend {
+@@ -104,55 +126,77 @@
                      ModKey::Alt
                  }
              }),
@@ -383,7 +381,7 @@ index 6fdd2ea..a7b273c 100644
          }
      }
  
-@@ -162,36 +206,49 @@ impl Backend {
+@@ -162,36 +206,49 @@
      ) -> Option<smithay::backend::allocator::gbm::GbmDevice<smithay::backend::drm::DrmDeviceFd>>
      {
          match self {
@@ -433,7 +431,7 @@ index 6fdd2ea..a7b273c 100644
      pub fn tty_checked(&mut self) -> Option<&mut Tty> {
          if let Self::Tty(v) = self {
              Some(v)
-@@ -200,6 +257,7 @@ impl Backend {
+@@ -200,6 +257,7 @@
          }
      }
  
@@ -441,7 +439,7 @@ index 6fdd2ea..a7b273c 100644
      pub fn tty(&mut self) -> &mut Tty {
          if let Self::Tty(v) = self {
              v
-@@ -223,4 +281,13 @@ impl Backend {
+@@ -223,4 +281,13 @@
              panic!("backend is not Headless")
          }
      }
@@ -455,12 +453,10 @@ index 6fdd2ea..a7b273c 100644
 +        }
 +    }
  }
-diff --git i/src/backend/redox.rs w/src/backend/redox.rs
-new file mode 100644
-index 0000000..4958904
---- /dev/null
-+++ w/src/backend/redox.rs
-@@ -0,0 +1,775 @@
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/backend/redox.rs b/src/backend/redox.rs
+--- a/src/backend/redox.rs	1970-01-01 03:00:00.000000000 +0300
++++ b/src/backend/redox.rs	2026-12-22 04:07:09.450029889 +0200
+@@ -0,0 +1,785 @@
 +//! Native Redox backend.
 +//!
 +//! Renders directly into the display framebuffer (a DRM dumb buffer provided by the graphics
@@ -636,7 +632,17 @@ index 0000000..4958904
 +        }
 +
 +        // Smithay output wrapping the connector.
-+        let name = format!("redox-{}", conn_info.interface_id());
++        // Name the output after the connector's position in the connector list, so the
++        // name is deterministic ("redox-0" for the first connector) and matches the
++        // `output "redox-0"` block in the Redox config. drm-rs's interface_id() is the
++        // per-interface-type index (starts at 1), which would give "redox-1" here.
++        let connector_index = res
++            .connectors()
++            .iter()
++            .position(|&c| c == connector_handle)
++            .unwrap_or(0);
++        let name = format!("redox-{}", connector_index);
++        info!("created output {name} (connector {:?} id {})", conn_info.interface(), conn_info.interface_id());
 +        let model = format!("{:?}", conn_info.interface());
 +        let output = Output::new(
 +            name.clone(),
@@ -1236,11 +1242,10 @@ index 0000000..4958904
 +        AxisRelativeDirection::Identical
 +    }
 +}
-diff --git i/src/backend/winit.rs w/src/backend/winit.rs
-index 667b920..baaae2e 100644
---- i/src/backend/winit.rs
-+++ w/src/backend/winit.rs
-@@ -14,7 +14,7 @@ use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/backend/winit.rs b/src/backend/winit.rs
+--- a/src/backend/winit.rs	2026-12-22 03:39:16.700219061 +0200
++++ b/src/backend/winit.rs	2026-12-22 04:04:18.345700365 +0200
+@@ -14,7 +14,7 @@
  use smithay::reexports::calloop::LoopHandle;
  use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
  use smithay::reexports::winit::dpi::LogicalSize;
@@ -1249,7 +1254,7 @@ index 667b920..baaae2e 100644
  use smithay::wayland::presentation::Refresh;
  
  use super::{IpcOutputMap, OutputId, RenderResult};
-@@ -36,10 +36,17 @@ impl Winit {
+@@ -36,10 +36,17 @@
          config: Rc<RefCell<Config>>,
          event_loop: LoopHandle<State>,
      ) -> Result<Self, winit::Error> {
@@ -1268,7 +1273,7 @@ index 667b920..baaae2e 100644
          let (backend, winit) = winit::init_from_attributes(builder)?;
  
          let output = Output::new(
-@@ -48,6 +55,7 @@ impl Winit {
+@@ -48,6 +55,7 @@
                  size: (0, 0).into(),
                  subpixel: Subpixel::Unknown,
                  make: "Smithay".into(),
@@ -1276,11 +1281,10 @@ index 667b920..baaae2e 100644
                  model: "Winit".into(),
              },
          );
-diff --git i/src/handlers/compositor.rs w/src/handlers/compositor.rs
-index 1547a34..778e1c7 100644
---- i/src/handlers/compositor.rs
-+++ w/src/handlers/compositor.rs
-@@ -286,7 +286,7 @@ impl CompositorHandler for State {
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/handlers/compositor.rs b/src/handlers/compositor.rs
+--- a/src/handlers/compositor.rs	2026-12-22 03:39:16.700651683 +0200
++++ b/src/handlers/compositor.rs	2026-12-22 04:04:18.345767047 +0200
+@@ -286,7 +286,7 @@
                          .unwrap()
                          .lock()
                          .unwrap();
@@ -1289,11 +1293,10 @@ index 1547a34..778e1c7 100644
                  });
                  if serial.is_none() {
                      error!("commit on a mapped surface without a configured serial");
-diff --git i/src/handlers/mod.rs w/src/handlers/mod.rs
-index 5955bce..2c49437 100644
---- i/src/handlers/mod.rs
-+++ w/src/handlers/mod.rs
-@@ -10,6 +10,7 @@ use std::thread;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/handlers/mod.rs b/src/handlers/mod.rs
+--- a/src/handlers/mod.rs	2026-12-22 03:39:16.700994918 +0200
++++ b/src/handlers/mod.rs	2026-12-22 04:04:18.345867609 +0200
+@@ -10,6 +10,7 @@
  use std::time::Duration;
  
  use smithay::backend::allocator::dmabuf::Dmabuf;
@@ -1301,7 +1304,7 @@ index 5955bce..2c49437 100644
  use smithay::backend::drm::DrmNode;
  use smithay::backend::input::{InputEvent, TabletToolDescriptor};
  use smithay::desktop::{PopupKind, PopupManager};
-@@ -28,6 +29,7 @@ use smithay::reexports::wayland_server::Resource;
+@@ -28,6 +29,7 @@
  use smithay::utils::{Logical, Point, Rectangle};
  use smithay::wayland::compositor::{get_parent, with_states};
  use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
@@ -1309,7 +1312,7 @@ index 5955bce..2c49437 100644
  use smithay::wayland::drm_lease::{
      DrmLease, DrmLeaseBuilder, DrmLeaseHandler, DrmLeaseRequest, DrmLeaseState, LeaseRejected,
  };
-@@ -44,8 +46,7 @@ use smithay::wayland::security_context::{
+@@ -44,8 +46,7 @@
      SecurityContext, SecurityContextHandler, SecurityContextListenerSource,
  };
  use smithay::wayland::selection::data_device::{
@@ -1319,7 +1322,7 @@ index 5955bce..2c49437 100644
  };
  use smithay::wayland::selection::ext_data_control::{
      DataControlHandler as ExtDataControlHandler, DataControlState as ExtDataControlState,
-@@ -66,7 +67,7 @@ use smithay::wayland::xdg_activation::{
+@@ -66,7 +67,7 @@
  };
  use smithay::{
      delegate_cursor_shape, delegate_data_control, delegate_data_device, delegate_dmabuf,
@@ -1328,7 +1331,7 @@ index 5955bce..2c49437 100644
      delegate_idle_inhibit, delegate_idle_notify, delegate_input_method_manager,
      delegate_keyboard_shortcuts_inhibit, delegate_output, delegate_pointer_constraints,
      delegate_pointer_gestures, delegate_presentation, delegate_primary_selection,
-@@ -129,16 +130,21 @@ impl SeatHandler for State {
+@@ -129,16 +130,21 @@
      }
  
      fn led_state_changed(&mut self, _seat: &Seat<Self>, led_state: keyboard::LedState) {
@@ -1358,7 +1361,7 @@ index 5955bce..2c49437 100644
      }
  }
  delegate_seat!(State);
-@@ -285,6 +291,28 @@ delegate_input_method_manager!(State);
+@@ -285,6 +291,28 @@
  delegate_keyboard_shortcuts_inhibit!(State);
  delegate_virtual_keyboard_manager!(State);
  
@@ -1387,7 +1390,7 @@ index 5955bce..2c49437 100644
  impl SelectionHandler for State {
      type SelectionUserData = Arc<[u8]>;
  
-@@ -312,103 +340,35 @@ impl SelectionHandler for State {
+@@ -312,103 +340,35 @@
  }
  
  impl DataDeviceHandler for State {
@@ -1500,7 +1503,7 @@ index 5955bce..2c49437 100644
      }
  }
  
-@@ -544,7 +504,7 @@ impl ForeignToplevelHandler for State {
+@@ -544,7 +504,7 @@
          if let Some((mapped, current_output)) = self.niri.layout.find_window_and_output(&wl_surface)
          {
              let has_fullscreen_cap = with_toplevel_role(mapped.toplevel(), |role| {
@@ -1509,7 +1512,7 @@ index 5955bce..2c49437 100644
                      .capabilities
                      .contains(xdg_toplevel::WmCapabilities::Fullscreen)
              });
-@@ -667,6 +627,7 @@ impl VirtualPointerHandler for State {
+@@ -667,6 +627,7 @@
  }
  delegate_virtual_pointer!(State);
  
@@ -1517,7 +1520,7 @@ index 5955bce..2c49437 100644
  impl DrmLeaseHandler for State {
      fn drm_lease_state(&mut self, node: DrmNode) -> &mut DrmLeaseState {
          self.backend
-@@ -712,6 +673,7 @@ impl DrmLeaseHandler for State {
+@@ -712,6 +673,7 @@
              .remove_lease(lease_id);
      }
  }
@@ -1525,7 +1528,7 @@ index 5955bce..2c49437 100644
  delegate_drm_lease!(State);
  
  delegate_viewporter!(State);
-@@ -722,6 +684,7 @@ impl GammaControlHandler for State {
+@@ -722,6 +684,7 @@
      }
  
      fn get_gamma_size(&mut self, output: &Output) -> Option<u32> {
@@ -1533,7 +1536,7 @@ index 5955bce..2c49437 100644
          match self.backend.tty().get_gamma_size(output) {
              Ok(0) => None, // Setting gamma is not supported.
              Ok(size) => Some(size),
-@@ -733,9 +696,15 @@ impl GammaControlHandler for State {
+@@ -733,9 +696,15 @@
                  None
              }
          }
@@ -1549,7 +1552,7 @@ index 5955bce..2c49437 100644
          match self.backend.tty().set_gamma(output, ramp) {
              Ok(()) => Some(()),
              Err(err) => {
-@@ -743,6 +712,11 @@ impl GammaControlHandler for State {
+@@ -743,6 +712,11 @@
                  None
              }
          }
@@ -1561,11 +1564,10 @@ index 5955bce..2c49437 100644
      }
  }
  delegate_gamma_control!(State);
-diff --git i/src/handlers/xdg_shell.rs w/src/handlers/xdg_shell.rs
-index a9eceb6..257ddec 100644
---- i/src/handlers/xdg_shell.rs
-+++ w/src/handlers/xdg_shell.rs
-@@ -24,7 +24,7 @@ use smithay::wayland::compositor::{
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
+--- a/src/handlers/xdg_shell.rs	2026-12-22 03:39:16.700994918 +0200
++++ b/src/handlers/xdg_shell.rs	2026-12-22 04:04:18.346065382 +0200
+@@ -24,7 +24,7 @@
  };
  use smithay::wayland::dmabuf::get_dmabuf;
  use smithay::wayland::input_method::InputMethodSeat;
@@ -1574,7 +1576,7 @@ index a9eceb6..257ddec 100644
  use smithay::wayland::shell::kde::decoration::{KdeDecorationHandler, KdeDecorationState};
  use smithay::wayland::shell::wlr_layer::{self, Layer};
  use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
-@@ -86,7 +86,7 @@ impl XdgShellHandler for State {
+@@ -86,7 +86,7 @@
                      if focus.id().same_client_as(&wl_surface.id()) {
                          // Deny move requests from DnD grabs to work around
                          // https://gitlab.gnome.org/GNOME/gtk/-/issues/7113
@@ -1583,7 +1585,7 @@ index a9eceb6..257ddec 100644
  
                          if !is_dnd_grab {
                              grab_start_data =
-@@ -106,7 +106,7 @@ impl XdgShellHandler for State {
+@@ -106,7 +106,7 @@
                          if focus.id().same_client_as(&wl_surface.id()) {
                              // Deny move requests from DnD grabs to work around
                              // https://gitlab.gnome.org/GNOME/gtk/-/issues/7113
@@ -1592,7 +1594,7 @@ index a9eceb6..257ddec 100644
  
                              if !is_dnd_grab {
                                  grab_start_data =
-@@ -1255,7 +1255,7 @@ pub fn add_mapped_toplevel_pre_commit_hook(toplevel: &ToplevelSurface) -> HookId
+@@ -1255,7 +1255,7 @@
                  .lock()
                  .unwrap();
  
@@ -1601,11 +1603,10 @@ index a9eceb6..257ddec 100644
          });
  
          let mut transaction_for_dmabuf = None;
-diff --git i/src/input/mod.rs w/src/input/mod.rs
-index 76f575b..019bc72 100644
---- i/src/input/mod.rs
-+++ w/src/input/mod.rs
-@@ -5,6 +5,8 @@ use std::collections::HashSet;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/input/mod.rs b/src/input/mod.rs
+--- a/src/input/mod.rs	2026-12-22 03:39:16.701336365 +0200
++++ b/src/input/mod.rs	2026-12-22 04:04:18.346439697 +0200
+@@ -5,6 +5,8 @@
  use std::time::Duration;
  
  use calloop::timer::{TimeoutAction, Timer};
@@ -1614,7 +1615,7 @@ index 76f575b..019bc72 100644
  use input::event::gesture::GestureEventCoordinates as _;
  use niri_config::{Action, Bind, Binds, Key, ModKey, Modifiers, SwitchBinds, Trigger};
  use niri_ipc::LayoutSwitchTarget;
-@@ -16,6 +18,7 @@ use smithay::backend::input::{
+@@ -16,6 +18,7 @@
      TabletToolButtonEvent, TabletToolEvent, TabletToolProximityEvent, TabletToolTipEvent,
      TabletToolTipState, TouchEvent,
  };
@@ -1622,7 +1623,7 @@ index 76f575b..019bc72 100644
  use smithay::backend::libinput::LibinputInputBackend;
  use smithay::input::keyboard::{keysyms, FilterResult, Keysym, Layout, ModifiersState};
  use smithay::input::pointer::{
-@@ -32,11 +35,23 @@ use smithay::output::Output;
+@@ -32,11 +35,23 @@
  use smithay::utils::{Logical, Point, Rectangle, Size, Transform, SERIAL_COUNTER};
  use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor;
  use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
@@ -1647,7 +1648,7 @@ index 76f575b..019bc72 100644
  use self::move_grab::MoveGrab;
  use self::resize_grab::ResizeGrab;
  use self::spatial_movement_grab::SpatialMovementGrab;
-@@ -47,6 +62,7 @@ use crate::ui::screenshot_ui::ScreenshotUi;
+@@ -47,6 +62,7 @@
  use crate::utils::spawning::spawn;
  use crate::utils::{center, get_monotonic_time, ResizeEdge};
  
@@ -1655,7 +1656,7 @@ index 76f575b..019bc72 100644
  pub mod backend_ext;
  pub mod move_grab;
  pub mod pick_color_grab;
-@@ -60,7 +76,7 @@ pub mod touch_move_grab;
+@@ -60,7 +76,7 @@
  pub mod touch_overview_grab;
  pub mod touch_resize_grab;
  
@@ -1664,7 +1665,7 @@ index 76f575b..019bc72 100644
  
  pub const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(400);
  
-@@ -166,6 +182,7 @@ impl State {
+@@ -166,6 +182,7 @@
          }
      }
  
@@ -1672,7 +1673,7 @@ index 76f575b..019bc72 100644
      pub fn process_libinput_event(&mut self, event: &mut InputEvent<LibinputInputBackend>) {
          let _span = tracy_client::span!("process_libinput_event");
  
-@@ -236,6 +253,7 @@ impl State {
+@@ -236,6 +253,7 @@
                  tablet_seat.clear_tools();
              }
          }
@@ -1680,7 +1681,7 @@ index 76f575b..019bc72 100644
          if device.has_capability(DeviceCapability::Touch) && self.niri.touch.is_empty() {
              self.niri.seat.remove_touch();
          }
-@@ -265,7 +283,7 @@ impl State {
+@@ -265,7 +283,7 @@
      where
          I::Device: 'static,
      {
@@ -1689,7 +1690,7 @@ index 76f575b..019bc72 100644
          let device_output = device_output.as_ref();
          let (target_geo, keep_ratio, px, transform) =
              if let Some(output) = device_output.or_else(|| self.niri.output_for_tablet()) {
-@@ -296,21 +314,24 @@ impl State {
+@@ -296,21 +314,24 @@
              pos.x /= target_geo.size.w as f64;
              pos.y /= target_geo.size.h as f64;
  
@@ -1726,7 +1727,7 @@ index 76f575b..019bc72 100644
  
              pos.x *= target_geo.size.w as f64;
              pos.y *= target_geo.size.h as f64;
-@@ -2308,7 +2329,7 @@ impl State {
+@@ -2308,7 +2329,7 @@
          // Inform the layout of an ongoing DnD operation.
          let mut is_dnd_grab = false;
          pointer.with_grab(|_, grab| {
@@ -1735,7 +1736,7 @@ index 76f575b..019bc72 100644
          });
          if is_dnd_grab {
              if let Some((output, pos_within_output)) = self.niri.output_under(new_pos) {
-@@ -2325,7 +2346,9 @@ impl State {
+@@ -2325,7 +2346,9 @@
      fn on_pointer_motion_absolute<I: InputBackend>(
          &mut self,
          event: I::PointerMotionAbsoluteEvent,
@@ -1746,7 +1747,7 @@ index 76f575b..019bc72 100644
          let was_inside_hot_corner = self.niri.pointer_inside_hot_corner;
          // Any of the early returns here mean that the pointer is not inside the hot corner.
          self.niri.pointer_inside_hot_corner = false;
-@@ -2402,7 +2425,7 @@ impl State {
+@@ -2402,7 +2425,7 @@
          // Inform the layout of an ongoing DnD operation.
          let mut is_dnd_grab = false;
          pointer.with_grab(|_, grab| {
@@ -1755,7 +1756,7 @@ index 76f575b..019bc72 100644
          });
          if is_dnd_grab {
              if let Some((output, pos_within_output)) = self.niri.output_under(pos) {
-@@ -3380,6 +3403,7 @@ impl State {
+@@ -3380,6 +3403,7 @@
          let mut delta_x = event.delta_x();
          let mut delta_y = event.delta_y();
  
@@ -1763,7 +1764,7 @@ index 76f575b..019bc72 100644
          if let Some(libinput_event) =
              (&event as &dyn Any).downcast_ref::<input::event::gesture::GestureSwipeUpdateEvent>()
          {
-@@ -3389,11 +3413,14 @@ impl State {
+@@ -3389,11 +3413,14 @@
  
          let uninverted_delta_y = delta_y;
  
@@ -1783,7 +1784,7 @@ index 76f575b..019bc72 100644
              }
          }
  
-@@ -3630,8 +3657,11 @@ impl State {
+@@ -3630,8 +3657,11 @@
          &self,
          evt: &impl AbsolutePositionEvent<I>,
          fallback_output: Option<&Output>,
@@ -1797,7 +1798,7 @@ index 76f575b..019bc72 100644
          let output = output.as_ref().or(fallback_output)?;
          let output_geo = self.niri.global_space.output_geometry(output).unwrap();
          let transform = output.current_transform();
-@@ -3648,11 +3678,17 @@ impl State {
+@@ -3648,11 +3678,17 @@
      fn compute_touch_location<I: InputBackend>(
          &self,
          evt: &impl AbsolutePositionEvent<I>,
@@ -1817,7 +1818,7 @@ index 76f575b..019bc72 100644
          let Some(handle) = self.niri.seat.get_touch() else {
              return;
          };
-@@ -3800,7 +3836,10 @@ impl State {
+@@ -3800,7 +3836,10 @@
              },
          )
      }
@@ -1829,7 +1830,7 @@ index 76f575b..019bc72 100644
          let Some(handle) = self.niri.seat.get_touch() else {
              return;
          };
-@@ -3839,7 +3878,7 @@ impl State {
+@@ -3839,7 +3878,7 @@
          // Inform the layout of an ongoing DnD operation.
          let mut is_dnd_grab = false;
          handle.with_grab(|_, grab| {
@@ -1838,7 +1839,7 @@ index 76f575b..019bc72 100644
          });
          if is_dnd_grab {
              if let Some((output, pos_within_output)) = self.niri.output_under(pos) {
-@@ -4062,7 +4101,9 @@ fn find_configured_switch_action(
+@@ -4062,7 +4101,9 @@
          (Switch::Lid, SwitchState::On) => &bindings.lid_close,
          (Switch::TabletMode, SwitchState::Off) => &bindings.tablet_mode_off,
          (Switch::TabletMode, SwitchState::On) => &bindings.tablet_mode_on,
@@ -1849,7 +1850,7 @@ index 76f575b..019bc72 100644
      };
      switch_action
          .as_ref()
-@@ -4249,6 +4290,7 @@ fn hardcoded_overview_bind(raw: Keysym, mods: ModifiersState) -> Option<Bind> {
+@@ -4249,6 +4290,7 @@
      })
  }
  
@@ -1857,11 +1858,10 @@ index 76f575b..019bc72 100644
  pub fn apply_libinput_settings(config: &niri_config::Input, device: &mut input::Device) {
      // According to Mutter code, this setting is specific to touchpads.
      let is_touchpad = device.config_tap_finger_count() > 0;
-diff --git i/src/niri.rs w/src/niri.rs
-index cb4306c..9fb1a1f 100644
---- i/src/niri.rs
-+++ w/src/niri.rs
-@@ -111,8 +111,13 @@ use smithay::wayland::xdg_activation::XdgActivationState;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/niri.rs b/src/niri.rs
+--- a/src/niri.rs	2026-12-22 03:39:16.703090933 +0200
++++ b/src/niri.rs	2026-12-22 04:04:18.347093056 +0200
+@@ -111,8 +111,13 @@
  use smithay::wayland::xdg_foreign::XdgForeignState;
  
  use crate::animation::Clock;
@@ -1876,7 +1876,7 @@ index cb4306c..9fb1a1f 100644
  use crate::cursor::{CursorManager, CursorTextureCache, RenderCursor, XCursor};
  #[cfg(feature = "dbus")]
  use crate::dbus::gnome_shell_introspect::{self, IntrospectToNiri, NiriToIntrospect};
-@@ -126,9 +131,11 @@ use crate::input::pick_color_grab::PickColorGrab;
+@@ -126,9 +131,11 @@
  use crate::input::scroll_swipe_gesture::ScrollSwipeGesture;
  use crate::input::scroll_tracker::ScrollTracker;
  use crate::input::{
@@ -1889,7 +1889,7 @@ index cb4306c..9fb1a1f 100644
  use crate::ipc::server::IpcServer;
  use crate::layer::mapped::LayerSurfaceRenderElement;
  use crate::layer::MappedLayer;
-@@ -248,8 +255,11 @@ pub struct Niri {
+@@ -248,8 +255,11 @@
      /// startup, libinput will immediately send a closed event.
      pub is_lid_closed: bool,
  
@@ -1901,7 +1901,7 @@ index cb4306c..9fb1a1f 100644
      pub touch: HashSet<input::Device>,
  
      // Smithay state.
-@@ -641,13 +651,24 @@ impl State {
+@@ -641,13 +651,24 @@
          let mut backend = if headless {
              let headless = Headless::new();
              Backend::Headless(headless)
@@ -1930,7 +1930,7 @@ index cb4306c..9fb1a1f 100644
          };
  
          let mut niri = Niri::new(
-@@ -1488,6 +1509,7 @@ impl State {
+@@ -1488,6 +1509,7 @@
              self.ipc_keyboard_layouts_changed();
          }
  
@@ -1938,7 +1938,7 @@ index cb4306c..9fb1a1f 100644
          if libinput_config_changed {
              let config = self.niri.config.borrow();
              for mut device in self.niri.devices.iter().cloned() {
-@@ -1642,13 +1664,16 @@ impl State {
+@@ -1642,13 +1664,16 @@
          // user. Since if we add a new section and some existing section also matches the
          // output, then our new section won't do anything.
          let temp;
@@ -1960,7 +1960,7 @@ index cb4306c..9fb1a1f 100644
              temp = output_name;
              &temp
          } else {
-@@ -2338,7 +2363,10 @@ impl Niri {
+@@ -2338,7 +2363,10 @@
          let viewporter_state = ViewporterState::new::<State>(&display_handle);
          let xdg_foreign_state = XdgForeignState::new::<State>(&display_handle);
  
@@ -1971,7 +1971,7 @@ index cb4306c..9fb1a1f 100644
          let gamma_control_manager_state =
              GammaControlManagerState::new::<State, _>(&display_handle, move |client| {
                  is_tty && !client.get_data::<ClientState>().unwrap().restricted
-@@ -2513,8 +2541,11 @@ impl Niri {
+@@ -2513,8 +2541,11 @@
              monitors_active: true,
              is_lid_closed: false,
  
@@ -1983,7 +1983,7 @@ index cb4306c..9fb1a1f 100644
              touch: HashSet::new(),
  
              compositor_state,
-@@ -4611,6 +4642,7 @@ impl Niri {
+@@ -4611,6 +4642,7 @@
          }
      }
  
@@ -1991,7 +1991,7 @@ index cb4306c..9fb1a1f 100644
      pub fn send_dmabuf_feedbacks(
          &self,
          output: &Output,
-@@ -4801,6 +4833,7 @@ impl Niri {
+@@ -4801,6 +4833,7 @@
                  size: Size::from((0, 0)),
                  subpixel: Subpixel::Unknown,
                  make: String::new(),
@@ -1999,7 +1999,7 @@ index cb4306c..9fb1a1f 100644
                  model: String::new(),
              },
          );
-@@ -5585,6 +5618,13 @@ impl Niri {
+@@ -5585,6 +5618,13 @@
          debug!("saving screenshot to {path:?}");
  
          thread::spawn(move || {
@@ -2013,11 +2013,10 @@ index cb4306c..9fb1a1f 100644
              let file = match std::fs::File::create(&path) {
                  Ok(file) => file,
                  Err(err) => {
-diff --git i/src/protocols/foreign_toplevel.rs w/src/protocols/foreign_toplevel.rs
-index 068a6b2..a30e61a 100644
---- i/src/protocols/foreign_toplevel.rs
-+++ w/src/protocols/foreign_toplevel.rs
-@@ -147,7 +147,8 @@ fn refresh_toplevel(
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/protocols/foreign_toplevel.rs b/src/protocols/foreign_toplevel.rs
+--- a/src/protocols/foreign_toplevel.rs	2026-12-22 03:39:16.705070869 +0200
++++ b/src/protocols/foreign_toplevel.rs	2026-12-22 04:04:18.347462318 +0200
+@@ -147,7 +147,8 @@
      output: Option<&Output>,
      has_focus: bool,
  ) {
@@ -2027,11 +2026,10 @@ index 068a6b2..a30e61a 100644
  
      match protocol_state.toplevels.entry(wl_surface.clone()) {
          Entry::Occupied(entry) => {
-diff --git i/src/render_helpers/border.rs w/src/render_helpers/border.rs
-index a645212..8d68453 100644
---- i/src/render_helpers/border.rs
-+++ w/src/render_helpers/border.rs
-@@ -12,6 +12,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/border.rs b/src/render_helpers/border.rs
+--- a/src/render_helpers/border.rs	2026-12-22 03:39:16.705070869 +0200
++++ b/src/render_helpers/border.rs	2026-12-22 04:04:18.347522193 +0200
+@@ -12,6 +12,7 @@
  use super::renderer::NiriRenderer;
  use super::shader_element::ShaderRenderElement;
  use super::shaders::{mat3_uniform, ProgramType, Shaders};
@@ -2039,7 +2037,7 @@ index a645212..8d68453 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  /// Renders a wide variety of borders and border parts.
-@@ -291,6 +292,7 @@ impl RenderElement<GlesRenderer> for BorderRenderElement {
+@@ -291,6 +292,7 @@
      }
  }
  
@@ -2047,11 +2045,10 @@ index a645212..8d68453 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for BorderRenderElement {
      fn draw(
          &self,
-diff --git i/src/render_helpers/clipped_surface.rs w/src/render_helpers/clipped_surface.rs
-index 805e1bf..4d1d5d1 100644
---- i/src/render_helpers/clipped_surface.rs
-+++ w/src/render_helpers/clipped_surface.rs
-@@ -11,6 +11,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/clipped_surface.rs b/src/render_helpers/clipped_surface.rs
+--- a/src/render_helpers/clipped_surface.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/clipped_surface.rs	2026-12-22 04:04:18.347572837 +0200
+@@ -11,6 +11,7 @@
  use super::damage::ExtraDamage;
  use super::renderer::{AsGlesFrame as _, NiriRenderer};
  use super::shaders::{mat3_uniform, Shaders};
@@ -2059,7 +2056,7 @@ index 805e1bf..4d1d5d1 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  #[derive(Debug)]
-@@ -237,6 +238,7 @@ impl RenderElement<GlesRenderer> for ClippedSurfaceRenderElement<GlesRenderer> {
+@@ -237,6 +238,7 @@
      }
  }
  
@@ -2067,11 +2064,10 @@ index 805e1bf..4d1d5d1 100644
  impl<'render> RenderElement<TtyRenderer<'render>>
      for ClippedSurfaceRenderElement<TtyRenderer<'render>>
  {
-diff --git i/src/render_helpers/offscreen.rs w/src/render_helpers/offscreen.rs
-index 7798a48..0b9d34e 100644
---- i/src/render_helpers/offscreen.rs
-+++ w/src/render_helpers/offscreen.rs
-@@ -19,6 +19,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/offscreen.rs b/src/render_helpers/offscreen.rs
+--- a/src/render_helpers/offscreen.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/offscreen.rs	2026-12-22 04:04:18.347627449 +0200
+@@ -19,6 +19,7 @@
  
  use super::encompassing_geo;
  use super::renderer::AsGlesFrame as _;
@@ -2079,7 +2075,7 @@ index 7798a48..0b9d34e 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  /// Buffer for offscreen rendering.
-@@ -330,6 +331,7 @@ impl RenderElement<GlesRenderer> for OffscreenRenderElement {
+@@ -330,6 +331,7 @@
      }
  }
  
@@ -2087,11 +2083,10 @@ index 7798a48..0b9d34e 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for OffscreenRenderElement {
      fn draw(
          &self,
-diff --git i/src/render_helpers/primary_gpu_texture.rs w/src/render_helpers/primary_gpu_texture.rs
-index 1d31858..d0bc7e7 100644
---- i/src/render_helpers/primary_gpu_texture.rs
-+++ w/src/render_helpers/primary_gpu_texture.rs
-@@ -5,6 +5,7 @@ use smithay::utils::{Buffer, Physical, Rectangle, Scale, Transform};
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/primary_gpu_texture.rs b/src/render_helpers/primary_gpu_texture.rs
+--- a/src/render_helpers/primary_gpu_texture.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/primary_gpu_texture.rs	2026-12-22 04:04:18.347675180 +0200
+@@ -5,6 +5,7 @@
  
  use super::renderer::AsGlesFrame;
  use super::texture::TextureRenderElement;
@@ -2099,7 +2094,7 @@ index 1d31858..d0bc7e7 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  /// Wrapper for a texture from the primary GPU for rendering with the primary GPU.
-@@ -74,6 +75,7 @@ impl RenderElement<GlesRenderer> for PrimaryGpuTextureRenderElement {
+@@ -74,6 +75,7 @@
      }
  }
  
@@ -2107,11 +2102,10 @@ index 1d31858..d0bc7e7 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for PrimaryGpuTextureRenderElement {
      fn draw(
          &self,
-diff --git i/src/render_helpers/render_elements.rs w/src/render_helpers/render_elements.rs
-index de52602..05dced9 100644
---- i/src/render_helpers/render_elements.rs
-+++ w/src/render_helpers/render_elements.rs
-@@ -120,6 +120,7 @@ macro_rules! niri_render_elements {
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/render_elements.rs b/src/render_helpers/render_elements.rs
+--- a/src/render_helpers/render_elements.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/render_elements.rs	2026-12-22 04:04:18.347712405 +0200
+@@ -120,6 +120,7 @@
              }
          }
  
@@ -2119,11 +2113,10 @@ index de52602..05dced9 100644
          impl<'render> smithay::backend::renderer::element::RenderElement<$crate::backend::tty::TtyRenderer<'render>>
              for $($name_R<$crate::backend::tty::TtyRenderer<'render>>)? $($name_no_R)?
          {
-diff --git i/src/render_helpers/renderer.rs w/src/render_helpers/renderer.rs
-index 9c42ea3..6b00dc3 100644
---- i/src/render_helpers/renderer.rs
-+++ w/src/render_helpers/renderer.rs
-@@ -4,6 +4,7 @@ use smithay::backend::renderer::{
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/renderer.rs b/src/render_helpers/renderer.rs
+--- a/src/render_helpers/renderer.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/renderer.rs	2026-12-22 04:04:18.347752492 +0200
+@@ -4,6 +4,7 @@
      Bind, ExportMem, ImportAll, ImportMem, Offscreen, Renderer, RendererSuper, Texture,
  };
  
@@ -2131,7 +2124,7 @@ index 9c42ea3..6b00dc3 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer};
  
  /// Trait with our main renderer requirements to save on the typing.
-@@ -47,6 +48,7 @@ impl AsGlesRenderer for GlesRenderer {
+@@ -47,6 +48,7 @@
      }
  }
  
@@ -2139,7 +2132,7 @@ index 9c42ea3..6b00dc3 100644
  impl AsGlesRenderer for TtyRenderer<'_> {
      fn as_gles_renderer(&mut self) -> &mut GlesRenderer {
          self.as_mut()
-@@ -67,6 +69,7 @@ impl<'frame, 'buffer> AsGlesFrame<'frame, 'buffer> for GlesFrame<'frame, 'buffer
+@@ -67,6 +69,7 @@
      }
  }
  
@@ -2147,11 +2140,10 @@ index 9c42ea3..6b00dc3 100644
  impl<'frame, 'buffer> AsGlesFrame<'frame, 'buffer> for TtyFrame<'_, 'frame, 'buffer> {
      fn as_gles_frame(&mut self) -> &mut GlesFrame<'frame, 'buffer> {
          self.as_mut()
-diff --git i/src/render_helpers/resize.rs w/src/render_helpers/resize.rs
-index 4f03a74..66f47be 100644
---- i/src/render_helpers/resize.rs
-+++ w/src/render_helpers/resize.rs
-@@ -11,6 +11,7 @@ use smithay::utils::{Buffer, Logical, Physical, Rectangle, Scale, Size, Transfor
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/resize.rs b/src/render_helpers/resize.rs
+--- a/src/render_helpers/resize.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/resize.rs	2026-12-22 04:04:18.347789427 +0200
+@@ -11,6 +11,7 @@
  use super::renderer::{AsGlesFrame, NiriRenderer};
  use super::shader_element::ShaderRenderElement;
  use super::shaders::{mat3_uniform, ProgramType, Shaders};
@@ -2159,7 +2151,7 @@ index 4f03a74..66f47be 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  #[derive(Debug)]
-@@ -179,6 +180,7 @@ impl RenderElement<GlesRenderer> for ResizeRenderElement {
+@@ -179,6 +180,7 @@
      }
  }
  
@@ -2167,11 +2159,10 @@ index 4f03a74..66f47be 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for ResizeRenderElement {
      fn draw(
          &self,
-diff --git i/src/render_helpers/shader_element.rs w/src/render_helpers/shader_element.rs
-index 04f5ab0..16a3202 100644
---- i/src/render_helpers/shader_element.rs
-+++ w/src/render_helpers/shader_element.rs
-@@ -15,6 +15,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size};
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/shader_element.rs b/src/render_helpers/shader_element.rs
+--- a/src/render_helpers/shader_element.rs	2026-12-22 03:39:16.705556380 +0200
++++ b/src/render_helpers/shader_element.rs	2026-12-22 04:04:18.347847459 +0200
+@@ -15,6 +15,7 @@
  use super::renderer::AsGlesFrame;
  use super::resources::Resources;
  use super::shaders::{ProgramType, Shaders};
@@ -2179,7 +2170,7 @@ index 04f5ab0..16a3202 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  /// Renders a shader with optional texture input, on the primary GPU.
-@@ -516,6 +517,7 @@ impl RenderElement<GlesRenderer> for ShaderRenderElement {
+@@ -516,6 +517,7 @@
      }
  }
  
@@ -2187,11 +2178,10 @@ index 04f5ab0..16a3202 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for ShaderRenderElement {
      fn draw(
          &self,
-diff --git i/src/render_helpers/shadow.rs w/src/render_helpers/shadow.rs
-index 3fc623d..bd33ae3 100644
---- i/src/render_helpers/shadow.rs
-+++ w/src/render_helpers/shadow.rs
-@@ -10,6 +10,7 @@ use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, T
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/render_helpers/shadow.rs b/src/render_helpers/shadow.rs
+--- a/src/render_helpers/shadow.rs	2026-12-22 03:39:16.706099513 +0200
++++ b/src/render_helpers/shadow.rs	2026-12-22 04:04:18.347907423 +0200
+@@ -10,6 +10,7 @@
  use super::renderer::NiriRenderer;
  use super::shader_element::ShaderRenderElement;
  use super::shaders::{mat3_uniform, ProgramType, Shaders};
@@ -2199,7 +2189,7 @@ index 3fc623d..bd33ae3 100644
  use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
  
  /// Renders a rounded rectangle shadow.
-@@ -252,6 +253,7 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
+@@ -252,6 +253,7 @@
      }
  }
  
@@ -2207,11 +2197,10 @@ index 3fc623d..bd33ae3 100644
  impl<'render> RenderElement<TtyRenderer<'render>> for ShadowRenderElement {
      fn draw(
          &self,
-diff --git i/src/ui/config_error_notification.rs w/src/ui/config_error_notification.rs
-index 9b414f0..02ead3c 100644
---- i/src/ui/config_error_notification.rs
-+++ w/src/ui/config_error_notification.rs
-@@ -11,7 +11,7 @@ use pangocairo::pango::FontDescription;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/ui/config_error_notification.rs b/src/ui/config_error_notification.rs
+--- a/src/ui/config_error_notification.rs	2026-12-22 03:39:16.745091525 +0200
++++ b/src/ui/config_error_notification.rs	2026-12-22 04:04:18.347953577 +0200
+@@ -11,7 +11,7 @@
  use smithay::backend::renderer::element::Kind;
  use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
  use smithay::output::Output;
@@ -2220,11 +2209,10 @@ index 9b414f0..02ead3c 100644
  use smithay::utils::{Point, Transform};
  
  use crate::animation::{Animation, Clock};
-diff --git i/src/ui/exit_confirm_dialog.rs w/src/ui/exit_confirm_dialog.rs
-index 6458558..d62e26a 100644
---- i/src/ui/exit_confirm_dialog.rs
-+++ w/src/ui/exit_confirm_dialog.rs
-@@ -6,7 +6,7 @@ use pangocairo::cairo::{self, ImageSurface};
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/ui/exit_confirm_dialog.rs b/src/ui/exit_confirm_dialog.rs
+--- a/src/ui/exit_confirm_dialog.rs	2026-12-22 03:39:16.746403421 +0200
++++ b/src/ui/exit_confirm_dialog.rs	2026-12-22 04:04:18.347999343 +0200
+@@ -6,7 +6,7 @@
  use pangocairo::pango::{Alignment, FontDescription};
  use smithay::backend::renderer::element::Kind;
  use smithay::output::Output;
@@ -2233,11 +2221,10 @@ index 6458558..d62e26a 100644
  use smithay::utils::Transform;
  
  use crate::render_helpers::memory::MemoryBuffer;
-diff --git i/src/ui/hotkey_overlay.rs w/src/ui/hotkey_overlay.rs
-index 7042d2c..8651c2e 100644
---- i/src/ui/hotkey_overlay.rs
-+++ w/src/ui/hotkey_overlay.rs
-@@ -11,7 +11,7 @@ use smithay::backend::renderer::element::Kind;
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/ui/hotkey_overlay.rs b/src/ui/hotkey_overlay.rs
+--- a/src/ui/hotkey_overlay.rs	2026-12-22 03:39:16.746403421 +0200
++++ b/src/ui/hotkey_overlay.rs	2026-12-22 04:04:18.348054470 +0200
+@@ -11,7 +11,7 @@
  use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
  use smithay::input::keyboard::xkb::keysym_get_name;
  use smithay::output::{Output, WeakOutput};
@@ -2246,17 +2233,16 @@ index 7042d2c..8651c2e 100644
  use smithay::utils::{Scale, Transform};
  
  use crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement;
-diff --git i/src/utils/xwayland/mod.rs w/src/utils/xwayland/mod.rs
-index a04b5a5..0825f29 100644
---- i/src/utils/xwayland/mod.rs
-+++ w/src/utils/xwayland/mod.rs
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/utils/xwayland/mod.rs b/src/utils/xwayland/mod.rs
+--- a/src/utils/xwayland/mod.rs	2026-12-22 03:39:16.746583248 +0200
++++ b/src/utils/xwayland/mod.rs	2026-12-22 04:04:18.348117855 +0200
 @@ -1,4 +1,5 @@
  use std::os::fd::OwnedFd;
 +#[cfg(not(target_os = "redox"))]
  use std::os::linux::net::SocketAddrExt;
  use std::os::unix::net::{SocketAddr, UnixListener};
  
-@@ -82,12 +83,18 @@ fn bind_to_socket(addr: &SocketAddr) -> anyhow::Result<UnixListener> {
+@@ -82,12 +83,18 @@
      Ok(listener)
  }
  
@@ -2275,11 +2261,10 @@ index a04b5a5..0825f29 100644
  fn bind_to_unix_socket(display: u32) -> anyhow::Result<(UnixListener, Unlink)> {
      let name = format!("/tmp/.X11-unix/X{display}");
      let addr = SocketAddr::from_pathname(&name).unwrap();
-diff --git i/src/window/mapped.rs w/src/window/mapped.rs
-index ec7c67b..8c40739 100644
---- i/src/window/mapped.rs
-+++ w/src/window/mapped.rs
-@@ -727,8 +727,8 @@ impl LayoutElement for Mapped {
+diff -ruN -x .git -x '*.orig' -x '*.rej' a/src/window/mapped.rs b/src/window/mapped.rs
+--- a/src/window/mapped.rs	2026-12-22 03:39:16.746752493 +0200
++++ b/src/window/mapped.rs	2026-12-22 04:04:18.348202685 +0200
+@@ -727,8 +727,8 @@
                  (&configure.state, configure.serial)
              } else {
                  (
@@ -2290,7 +2275,7 @@ index ec7c67b..8c40739 100644
                  )
              };
  
-@@ -740,7 +740,7 @@ impl LayoutElement for Mapped {
+@@ -740,7 +740,7 @@
  
          if let Some(serial) = already_sent {
              if let Some(current_serial) =
@@ -2299,7 +2284,7 @@ index ec7c67b..8c40739 100644
              {
                  // God this triple negative...
                  if !current_serial.is_no_older_than(&serial) {
-@@ -805,7 +805,7 @@ impl LayoutElement for Mapped {
+@@ -805,7 +805,7 @@
  
      fn has_ssd(&self) -> bool {
          let toplevel = self.toplevel();
@@ -2308,7 +2293,7 @@ index ec7c67b..8c40739 100644
  
          match mode {
              Some(zxdg_toplevel_decoration_v1::Mode::ServerSide) => true,
-@@ -895,7 +895,7 @@ impl LayoutElement for Mapped {
+@@ -895,7 +895,7 @@
          with_toplevel_role(self.toplevel(), |attributes| {
              if let Some(server_pending) = &attributes.server_pending {
                  let current_server = attributes.current_server_state();
@@ -2317,7 +2302,7 @@ index ec7c67b..8c40739 100644
                      // Something changed. Check if the only difference is the size, and if the
                      // current server size matches the current committed size.
                      let mut current_server_same_size = current_server.clone();
-@@ -903,12 +903,12 @@ impl LayoutElement for Mapped {
+@@ -903,12 +903,12 @@
                      if current_server_same_size == *server_pending {
                          // Only the size changed. Check if the window committed our previous size
                          // request.
@@ -2332,7 +2317,7 @@ index ec7c67b..8c40739 100644
                              );
                              ConfigureIntent::CanSend
                          } else {
-@@ -960,7 +960,7 @@ impl LayoutElement for Mapped {
+@@ -960,7 +960,7 @@
                  }
  
                  let server_pending = role.server_pending.as_ref().unwrap();
@@ -2341,7 +2326,7 @@ index ec7c67b..8c40739 100644
              });
  
          if has_pending_changes {
-@@ -1032,7 +1032,7 @@ impl LayoutElement for Mapped {
+@@ -1032,7 +1032,7 @@
          }
  
          with_toplevel_role(self.toplevel(), |role| {
@@ -2350,7 +2335,7 @@ index ec7c67b..8c40739 100644
                  .states
                  .contains(xdg_toplevel::State::Fullscreen)
          })
-@@ -1096,12 +1096,12 @@ impl LayoutElement for Mapped {
+@@ -1096,12 +1096,12 @@
                  (&configure.state, configure.serial)
              } else {
                  (

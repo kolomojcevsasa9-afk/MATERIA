@@ -802,7 +802,7 @@ fn apply_special_rules(
     default_rule: RecipeRule,
     source_names: &HashSet<PackageName>,
     binary_names: &HashSet<PackageName>,
-    recipes: &mut Vec<CookRecipe>,
+    recipes: &mut [CookRecipe],
     config: &CliConfig,
 ) -> Result<()> {
     for recipe in recipes.iter_mut() {
@@ -1012,7 +1012,7 @@ fn handle_clean(recipe: &CookRecipe, config: &CliConfig, command: &CliCommand) -
 }
 
 static PUSH_CONFIG: OnceLock<CliConfig> = OnceLock::new();
-fn handle_push(recipes: &Vec<CookRecipe>, config: &CliConfig) -> Result<()> {
+fn handle_push(recipes: &[CookRecipe], config: &CliConfig) -> Result<()> {
     if !config.sysroot_dir.is_dir() {
         return Err(Error::Other(format!(
             "{} is not exist. Please run `make mount` first.",
@@ -1040,12 +1040,11 @@ fn handle_push(recipes: &Vec<CookRecipe>, config: &CliConfig) -> Result<()> {
                     None
                 };
                 let r = package_handle_push(state.as_mut(), &archive_path, install_path);
-                if matches!(r, Ok(false)) && state.is_some() {
-                    state
-                        .unwrap()
-                        .to_sysroot(install_path)
-                        .map_err(|e| Error::from_io_error(e, "Extracting package"))?;
-                }
+                if matches!(r, Ok(false))
+                    && let Some(s) = state.take() {
+                        s.to_sysroot(install_path)
+                            .map_err(|e| Error::from_io_error(e, "Extracting package"))?;
+                    }
                 r
             }
             WalkTreeEntry::NotBuilt => Err(Error::Other(format!(
@@ -1108,7 +1107,7 @@ fn handle_push(recipes: &Vec<CookRecipe>, config: &CliConfig) -> Result<()> {
     Ok(())
 }
 
-fn handle_tree(recipes: &Vec<CookRecipe>, cmd: TreeOptions, config: &CliConfig) -> Result<()> {
+fn handle_tree(recipes: &[CookRecipe], cmd: TreeOptions, config: &CliConfig) -> Result<()> {
     let recipe_map: HashMap<&PackageName, &CookRecipe> =
         recipes.iter().map(|r| (&r.name, r)).collect();
     let roots: Vec<PackageName> = recipes.iter().map(|s| s.name.clone()).collect();

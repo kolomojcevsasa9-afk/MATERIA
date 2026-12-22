@@ -11,7 +11,7 @@ else
 	mkdir -p $(BUILD)
 	export PATH="$(PREFIX_PATH):$$PATH" && \
 	export COOKBOOK_HOST_SYSROOT="$(ROOT)/$(PREFIX_INSTALL)" && \
-	$(REPO_BIN) cook $(COOKBOOK_OPTS) --with-package-deps
+	CI=1 $(REPO_BIN) cook $(COOKBOOK_OPTS) --with-package-deps
 	touch $(REPO_TAG)
 endif
 

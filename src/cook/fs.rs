@@ -218,7 +218,7 @@ pub fn run_command(mut command: process::Command, stdout_pipe: &PtyOut) -> Resul
         .map_err(wrap_io_err!("waiting to exit"))?;
 
     if !status.success() {
-        return Err(Error::Command(command, status));
+        return Err(Error::Command(Box::new((command, status))));
     }
 
     Ok(())
@@ -243,7 +243,7 @@ pub fn run_command_stdin(
     let status = child.wait().map_err(wrap_io_err!("Spawning"))?;
 
     if !status.success() {
-        return Err(Error::Command(command, status));
+        return Err(Error::Command(Box::new((command, status))));
     }
 
     Ok(())
